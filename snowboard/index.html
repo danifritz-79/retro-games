@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snowboard Abfahrt</title>
+<style>
+:root{--tinte:#0b2230;--tinte2:#123448;--schnee:#f3f8fb;--orange:#ff6a13;--gelb:#ffd21f;--eis:#8fd6ee;--schrift:"Avenir Next Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--tinte);color:var(--schnee);font-family:var(--schrift);font-size:17px;-webkit-font-smoothing:antialiased}
+#bild{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gelb);outline-offset:2px}
+.tafel{position:fixed;display:none}
+body[data-zustand=menue] .tafel[data-fuer=menue],body[data-zustand=pause] .tafel[data-fuer=pause],body[data-zustand=ergebnis] .tafel[data-fuer=ergebnis],body[data-zustand=fehler] .tafel[data-fuer=fehler]{display:flex}
+/* Menü */
+#menue{inset:0 auto 0 0;width:min(480px,100%);padding:clamp(20px,4vh,44px) 34px;flex-direction:column;gap:clamp(12px,2.4vh,24px);background:var(--tinte);overflow:auto}
+h1{font-size:clamp(44px,8.4vh,74px);line-height:.88;font-weight:800;font-style:italic;letter-spacing:-.01em;text-transform:uppercase}
+#levels{display:flex;flex-direction:column;margin:0 -14px}
+.level{display:grid;grid-template-columns:48px 1fr auto;gap:14px;align-items:center;text-align:left;padding:clamp(6px,1.2vh,11px) 14px;border-radius:8px}
+.level:hover{background:#ffffff10}.level.gewaehlt{background:var(--tinte2)}
+.tafelnr{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:23px;color:#fff;border:3px solid #fff}
+.blau{background:#1766d6}.rot{background:#d92525}.schwarz{background:#101214}
+.level b{display:block;font-size:22px;line-height:1.15;font-weight:700}.level small{display:block;font-size:15px;color:#a9c3cf;line-height:1.25}
+.rekord{text-align:right;font-variant-numeric:tabular-nums}.rekord b{font-size:19px}
+.med{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}.med.gross{width:30px;height:30px;margin-right:12px;vertical-align:-6px;border:3px solid #ffffff55}
+.m0{background:#c9814a}.m1{background:#c9d3da}.m2{background:#ffc928}
+.knopf,.knoepfe button{padding:13px 22px;border-radius:8px;font-weight:700;font-size:20px;background:var(--tinte2)}
+.knopf:hover,.knoepfe button:hover{background:#1b4860}
+.knopf.haupt,.knoepfe .haupt{background:var(--orange);color:#1c0a00}.knopf.haupt:hover,.knoepfe .haupt:hover{background:#ff8238}
+.tasten{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:15.5px;color:#c4d8e1;align-items:center}
+kbd{font:700 14px var(--schrift);display:inline-block;min-width:25px;text-align:center;padding:2px 7px;border-radius:5px;background:var(--schnee);color:var(--tinte)}
+/* Pause und Ergebnis */
+.karte{inset:0;align-items:center;justify-content:center;background:#0b223066}
+.karte>div{background:var(--tinte);border-radius:14px;padding:32px 36px;width:min(560px,94vw);max-height:96vh;overflow:auto}
+h2{font-size:42px;font-style:italic;font-weight:800;text-transform:uppercase;line-height:1}
+.knoepfe{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+#ePunkte{font-size:84px;font-weight:800;font-style:italic;line-height:1;font-variant-numeric:tabular-nums;margin-top:10px}
+#eMed{font-size:26px;font-weight:700;margin-top:6px}#eNaechste{color:#a9c3cf;margin-top:4px}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px;margin-top:22px}dt{color:#a9c3cf;font-size:15px}dd{font-weight:700;font-size:19px;line-height:1.15;margin:0}
+/* Anzeige während der Fahrt */
+#hud{position:fixed;inset:0;pointer-events:none;display:none;text-shadow:0 1px 3px #0b2230cc,0 0 14px #0b223080}
+body[data-zustand=fahrt] #hud,body[data-zustand=pause] #hud{display:block}
+#hud>*{position:absolute}
+#links{left:28px;top:22px}#punkte{font-size:56px;font-weight:800;font-style:italic;line-height:.95;font-variant-numeric:tabular-nums}#serie{font-size:20px;font-weight:700;color:var(--gelb)}
+#rechts{right:28px;bottom:22px;text-align:right}#tempo{font-size:78px;font-weight:800;font-style:italic;line-height:.85;font-variant-numeric:tabular-nums}#rechts small{font-size:19px;font-weight:700}
+#uhr{right:28px;top:22px;font-size:32px;font-weight:800;font-variant-numeric:tabular-nums}
+#verlauf{left:50%;top:36px;width:min(38vw,520px);transform:translateX(-50%);height:8px;border-radius:4px;background:#0b2230a0;box-shadow:0 0 0 2px #f3f8fb70}
+#marken i{position:absolute;top:0;height:8px}#marken .t{background:var(--eis);border-radius:4px}#marken .g{width:4px;top:-4px;height:16px;background:var(--orange);border-radius:2px}
+#laeufer{position:absolute;top:-6px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:var(--gelb);border:3px solid var(--tinte)}
+#looptempo{left:50%;top:62px;transform:translateX(-50%);font-size:21px;font-weight:700;opacity:0;transition:opacity .2s;padding:4px 14px;border-radius:6px;background:var(--tinte);color:var(--schnee);text-shadow:none;white-space:nowrap}#looptempo.an{opacity:1}#looptempo.ok{background:var(--eis);color:var(--tinte)}
+#meldungen{left:50%;top:15%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;width:90vw}
+.meldung{text-align:center;animation:rein .18s ease-out,raus .4s 1.9s forwards}.meldung b{display:block;font-size:34px;font-weight:800;font-style:italic;line-height:1.05}.meldung span{font-size:25px;font-weight:700;color:var(--gelb)}
+.meldung.gross b{font-size:48px}.meldung.gross span{font-size:32px}.meldung.klein b,.meldung.klein span{font-size:20px;display:inline;margin:0 4px}.meldung.schlecht b{color:#ffb08a}.meldung.schlecht span{color:var(--schnee);font-size:19px}
+#live{left:50%;bottom:23%;transform:translateX(-50%);font-size:30px;font-weight:800;font-style:italic;white-space:nowrap}
+#ladungBox{left:50%;bottom:19%;width:190px;height:10px;margin-left:-95px;border-radius:5px;background:#0b2230b0;overflow:hidden;transition:opacity .15s}#ladung{height:100%;background:var(--orange);transform-origin:left}
+#tipp{left:50%;bottom:4%;transform:translateX(-50%);background:var(--tinte);padding:12px 20px;border-radius:10px;font-size:21px;font-weight:600;opacity:0;transition:opacity .25s;text-shadow:none;text-align:center;width:max-content;max-width:min(90vw,860px)}#tipp.an{opacity:1}#tipp kbd{font-size:18px}
+@keyframes rein{from{transform:scale(1.35);opacity:0}}@keyframes raus{to{opacity:0;transform:translateY(-14px)}}
+@media (prefers-reduced-motion:reduce){.meldung{animation:raus .01s 2.2s forwards}}
+@media (max-width:760px){#menue{width:100%;background:#0b2230e0}#punkte{font-size:40px}#tempo{font-size:52px}.meldung.gross b{font-size:34px}.meldung b{font-size:26px}}
+</style>
+</head>
+<body data-zustand="menue">
+<canvas id="bild"></canvas>
+
+<div id="hud">
+  <div id="links"><div id="punkte">0</div><div id="serie">Serie 0</div></div>
+  <div id="uhr">0:00</div>
+  <div id="verlauf"><div id="marken"></div><div id="laeufer"></div></div>
+  <div id="looptempo"></div>
+  <div id="meldungen" aria-live="polite"></div>
+  <div id="live"></div>
+  <div id="ladungBox"><div id="ladung"></div></div>
+  <div id="tipp"></div>
+  <div id="rechts"><div id="tempo">0</div><small>km/h</small></div>
+</div>
+
+<main class="tafel" id="menue" data-fuer="menue">
+    <a href="../index.html" style="align-self:flex-start;color:inherit;font:600 13px/1 system-ui,sans-serif;text-decoration:none;border:1px solid currentColor;border-radius:3px;padding:8px 10px;opacity:.8">&#9664; Alle Games</a>
+  <h1>Snowboard<br>Abfahrt</h1>
+  <div id="levels"></div>
+  <button class="knopf haupt" id="startknopf" type="button">Fahren</button>
+  <div class="tasten">
+    <span><kbd>←</kbd> <kbd>→</kbd></span><span>lenken, in der Luft drehen</span>
+    <span><kbd>↑</kbd> <kbd>↓</kbd></span><span>Tempo und Bremse, in der Luft Salto</span>
+    <span><kbd>Leertaste</kbd></span><span>halten und loslassen zum Springen</span>
+    <span><kbd>Y</kbd> <kbd>X</kbd> <kbd>C</kbd></span><span>Nose, Tail und Indy Grab</span>
+    <span><kbd>P</kbd> <kbd>R</kbd> <kbd>M</kbd> <kbd>N</kbd></span><span>Pause, Neustart, Ton, Musik</span>
+  </div>
+</main>
+
+<section class="tafel karte" data-fuer="pause"><div>
+  <h2>Pause</h2>
+  <div class="knoepfe"><button type="button" class="haupt" id="pWeiter">Weiterfahren</button><button type="button" id="pNeu">Neu starten</button><button type="button" id="pMenue">Menü</button></div>
+</div></section>
+
+<section class="tafel karte" data-fuer="ergebnis"><div>
+  <h2 id="eTitel"></h2>
+  <div id="ePunkte"></div><div id="eMed"></div><div id="eNaechste"></div>
+  <dl id="eListe"></dl>
+  <div class="knoepfe"><button type="button" class="haupt" id="eWeiter">Nächstes Level</button><button type="button" id="eNochmals">Nochmals</button><button type="button" id="eMenue">Menü</button></div>
+</div></section>
+
+<section class="tafel karte" data-fuer="fehler"><div><h2>Kein 3D verfügbar</h2><p id="fehlertext" style="margin-top:14px"></p></div></section>
+
+<script>
+/* Strecken: Leveldaten, Streckenbau und Geländehöhen.
+   Alles rechnet in Streckenkoordinaten: s = Meter entlang der Piste, x = seitlich, y = Höhe. */
+(function (root) {
+'use strict';
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+function zufall(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hash2(ix, iy) {
+  let h = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function rauschen(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = smooth(x - ix), fy = smooth(y - iy);
+  return lerp(lerp(hash2(ix, iy), hash2(ix + 1, iy), fx), lerp(hash2(ix, iy + 1), hash2(ix + 1, iy + 1), fx), fy);
+}
+
+const TUNNEL_R = 6;      // Radius der Tunnelröhre
+const RAND = 80;         // Streckentabelle beginnt 80 m vor dem Start
+
+/* Schwierigkeit steigt über Gefälle (Tempo), Dichte, Breite, Schluchten und verlangtes Looping-Tempo. */
+const LEVELS = [
+  { name: 'Sonnenhang', farbe: 'blau', text: 'Breite Piste zum Einfahren',
+    seed: 11, laenge: 4300, gefaelle: .215, kurve: .30, offenB: 21, waldB: 15, engB: 6.5, reihe: 40, proReihe: 2, freiraum: 5.5,
+    schlucht: [9, 13], loopTempo: 19, landeTol: 62, balken: false, eis: 0, schanzen: [0, 1, 1],
+    himmel: { oben: [.16, .42, .78], unten: [.78, .89, .97], sonne: [.45, .62, -.55], licht: [1.0, .95, .85], ambient: [.52, .62, .78], nebel: .0021, schnee: 0, nacht: 0 },
+    plan: ['offen', 'park', 'tunnel', 'schlucht', 'eng', 'wald', 'tunnel', 'schlucht', 'park', 'eng', 'offen', 'tunnel', 'schlucht', 'wald'] },
+  { name: 'Arvenwald', farbe: 'blau', text: 'Bäume, Baumstämme, erste Engstellen',
+    seed: 27, laenge: 4600, gefaelle: .24, kurve: .36, offenB: 18, waldB: 13, engB: 5.4, reihe: 32, proReihe: 3, freiraum: 4.6,
+    schlucht: [13, 18], loopTempo: 20.5, landeTol: 58, balken: true, eis: 0, schanzen: [0, 1, 2],
+    himmel: { oben: [.30, .38, .62], unten: [.99, .80, .58], sonne: [-.62, .50, -.45], licht: [1.45, 1.02, .66], ambient: [.56, .56, .70], nebel: .0026, schnee: 0, nacht: 0 },
+    plan: ['wald', 'park', 'eng', 'wald', 'schlucht', 'offen', 'tunnel', 'wald', 'eng', 'park', 'schlucht', 'wald', 'tunnel'] },
+  { name: 'Gletscherspalten', farbe: 'rot', text: 'Schluchten, Blankeis, viele Tunnels',
+    seed: 38, laenge: 5250, gefaelle: .27, kurve: .38, offenB: 17, waldB: 13, engB: 4.7, reihe: 28, proReihe: 3, freiraum: 4.1,
+    schlucht: [25, 33], loopTempo: 22, landeTol: 54, balken: true, eis: .5, schanzen: [0, 1, 2],
+    himmel: { oben: [.10, .34, .60], unten: [.70, .90, .95], sonne: [.35, .55, .60], licht: [.93, .98, 1.0], ambient: [.48, .64, .78], nebel: .0030, schnee: .25, nacht: 0 },
+    plan: ['offen', 'schlucht', 'tunnel', 'park', 'schlucht', 'eng', 'tunnel', 'offen', 'schlucht', 'schlucht', 'park', 'tunnel', 'eng'] },
+  { name: 'Nachtpiste', farbe: 'rot', text: 'Flutlicht, Pistenfahrzeuge, enge Kehren',
+    seed: 44, laenge: 5350, gefaelle: .295, kurve: .44, offenB: 15, waldB: 11.5, engB: 4.1, reihe: 25, proReihe: 3, freiraum: 3.7,
+    schlucht: [33, 40], loopTempo: 23.5, landeTol: 50, balken: true, eis: .5, schanzen: [1, 2, 2], fahrzeuge: true,
+    himmel: { oben: [.015, .03, .09], unten: [.09, .14, .27], sonne: [-.4, .6, -.5], licht: [.26, .32, .48], ambient: [.17, .22, .38], nebel: .0034, schnee: .15, nacht: 1 },
+    plan: ['offen', 'eng', 'park', 'wald', 'tunnel', 'schlucht', 'eng', 'offen', 'park', 'tunnel', 'wald', 'schlucht', 'eng'] },
+  { name: 'Sturmgipfel', farbe: 'schwarz', text: 'Schneesturm, Steilhang, weite Schluchten',
+    seed: 59, laenge: 5750, gefaelle: .33, kurve: .46, offenB: 14, waldB: 10.5, engB: 3.6, reihe: 23, proReihe: 4, freiraum: 3.3,
+    schlucht: [42, 52], loopTempo: 25, landeTol: 46, balken: true, eis: .8, schanzen: [1, 2, 3], fahrzeuge: true,
+    himmel: { oben: [.24, .22, .34], unten: [.80, .62, .62], sonne: [.6, .48, -.4], licht: [1.15, .78, .68], ambient: [.60, .57, .70], nebel: .0056, schnee: 1, nacht: 0 },
+    plan: ['offen', 'schlucht', 'eng', 'park', 'tunnel', 'wald', 'schlucht', 'schlucht', 'eng', 'tunnel', 'park', 'offen', 'eng'] },
+];
+
+const SCHANZEN = [ // Länge, Höhe, halbe Breite
+  { L: 9, h: 1.5, hw: 2.6 }, { L: 12, h: 2.7, hw: 3.0 }, { L: 15, h: 4.1, hw: 3.4 }, { L: 18, h: 5.6, hw: 3.8 },
+];
+const rampenProfil = t => .25 * t + .75 * t * t;
+
+class Strecke {
+  constructor(nr) {
+    const L = this.L = LEVELS[nr];
+    this.nr = nr;
+    const r = this.r = zufall(L.seed * 7919);
+    this.rampen = []; this.schluchten = []; this.tunnel = [];
+    this.hindernisse = []; this.kristalle = []; this.booster = []; this.eis = []; this.abschnitte = [];
+    this.wP = [[-RAND, L.offenB], [40, L.offenB]];
+    this.fP = [[-RAND, 0], [40, 0]];
+    this.iP = [[-RAND, 0], [45, 0]];
+    let cur = 45, i = 0;
+    while (cur < L.laenge) {
+      const typ = L.plan[i % L.plan.length];
+      const a = cur + 45;
+      const b = this['bau_' + typ](a);
+      this.abschnitte.push({ typ, a, b });
+      cur = b; i++;
+    }
+    this.punkt(this.wP, cur + 50, L.offenB); this.punkt(this.fP, cur + 50, 0); this.punkt(this.iP, cur + 50, 0);
+    this.ziel = cur + 70;
+    this.ende = this.ziel + 520;
+    this.punkt(this.wP, this.ende, L.offenB); this.punkt(this.fP, this.ende, 0); this.punkt(this.iP, this.ende, 0);
+    this.tabellen();
+    this.freiraeumen();
+    this.faecher();
+    this.kristalleSetzen();
+    this.dekorieren();
+  }
+  punkt(liste, s, v) { liste.push([s, v]); }
+  breite(a, b, w, fels) {
+    this.wP.push([a, w], [b, w]); this.fP.push([a, fels], [b, fels]);
+  }
+  idealZu(s, x) { // Ideallinie, seitliche Änderung begrenzt, damit sie fahrbar bleibt
+    const l = this.iP[this.iP.length - 1];
+    if (s <= l[0] + 1) return l[1];
+    const m = (s - l[0]) * .17;
+    x = clamp(x, l[1] - m, l[1] + m);
+    this.iP.push([s, x]); return x;
+  }
+
+  bau_offen(a) { return this.feld(a, 300 + this.r() * 60, this.L.offenB, false); }
+  bau_wald(a) { return this.feld(a, 260 + this.r() * 60, this.L.waldB, true); }
+  feld(a, len, w, wald) {
+    const L = this.L, r = this.r, b = a + len;
+    this.breite(a, b, w, 0);
+    const sch = a + len * (.35 + r() * .2);
+    let gesetzt = false;
+    for (let s = a + 12; s < b - 12; s += L.reihe * (wald ? .85 : 1)) {
+      if (!gesetzt && s > sch) {
+        gesetzt = true;
+        const x = this.idealZu(s + 20, (r() - .5) * w);
+        this.rampe(s + 24, L.schanzen[Math.floor(r() * 2)], x);
+        this.iP.push([s + 60, x]);
+        s += 110; continue;
+      }
+      const ix = this.idealZu(s, (r() - .5) * 1.5 * (w - 3));
+      this.reihe(s, w, ix, wald ? L.proReihe + 1 : L.proReihe, wald);
+      if (L.eis && r() < L.eis * .3) this.eis.push({ s: s + 10, x: ix + (r() - .5) * 6, rs: 9, rx: 3.6 });
+    }
+    return b;
+  }
+  reihe(s, w, ix, n, wald) {
+    const r = this.r, L = this.L;
+    for (let k = 0; k < n; k++) {
+      let x = 0, ok = false;
+      const q = r();
+      let typ = wald ? (q < .72 ? 'baum' : q < .87 ? 'stein' : 'stamm') : (q < .34 ? 'baum' : q < .66 ? 'stein' : q < .85 ? 'schneemann' : 'stamm');
+      if (L.fahrzeuge && !wald && k === 0 && r() < .25) typ = 'fahrzeug';
+      const extra = typ === 'fahrzeug' ? 2.2 : typ === 'stamm' ? 2.4 : 0;
+      for (let v = 0; v < 8 && !ok; v++) {
+        x = (r() * 2 - 1) * (w - .5);
+        ok = Math.abs(x - ix) > L.freiraum + extra;
+      }
+      if (ok) this.hindernis(typ, s + (r() - .5) * 8, x);
+    }
+  }
+  hindernis(typ, s, x, hw) {
+    const D = { baum: { rx: .75, rs: .7, h: 6 }, stein: { rx: 1.25, rs: 1.1, h: 1.15 }, stamm: { rx: 2.6, rs: .45, h: .75 },
+      schneemann: { rx: .7, rs: .7, h: 1.8, weich: true }, fahrzeug: { rx: 2.1, rs: 2.9, h: 2.9 }, balken: { rx: hw || 5, rs: .4, h: .65 } }[typ];
+    this.hindernisse.push(Object.assign({ typ, s, x, dreh: this.r() * TAU, gr: typ === 'baum' ? .85 + this.r() * .5 : 1, weg: false }, D));
+  }
+  rampe(s, art, x, hw) {
+    const A = SCHANZEN[art];
+    const o = { s0: s, L: A.L, h: A.h, x, hw: hw || A.hw, art, voll: !!hw };
+    this.rampen.push(o); return o;
+  }
+  bau_park(a) {
+    const L = this.L, r = this.r, n = 2, ab = 165, w = L.offenB - 3, b = a + n * ab;
+    this.breite(a, b, w, 0);
+    for (let k = 0; k < n; k++) {
+      const s = a + 35 + k * ab, mitte = L.schanzen[2], neben = Math.max(0, mitte - 1);
+      const wahl = Math.floor(r() * 3) - 1, dx = Math.min(9, w - 4.5);
+      this.rampe(s, mitte, 0); this.rampe(s, neben, -dx); this.rampe(s, L.schanzen[0], dx);
+      const x = this.idealZu(s - 6, wahl * dx);
+      // Rampe wirklich treffen, auch wenn die Ideallinie begrenzt wurde
+      const nah = [-dx, 0, dx].reduce((p, c) => Math.abs(c - x) < Math.abs(p - x) ? c : p);
+      this.iP[this.iP.length - 1][1] = nah; this.iP.push([s + 40, nah]);
+    }
+    return b;
+  }
+  bau_eng(a) {
+    const L = this.L, r = this.r, len = 150 + r() * 50 + this.nr * 12, b = a + len, w = L.engB;
+    this.breite(a, b, w, 1);
+    let k = 0;
+    for (let s = a + 20; s < b - 15; s += Math.max(34, 52 - this.nr * 4), k++) {
+      const ix = this.idealZu(s, (r() - .5) * 1.3 * (w - 1.2));
+      if (L.balken && k % 2 === 1) this.hindernis('balken', s, 0, w);
+      else if (this.nr >= 1) { const seite = ix > 0 ? -1 : 1; const x = seite * (w - .9); if (Math.abs(x - ix) > 2.5) this.hindernis('stein', s, x); }
+    }
+    return b;
+  }
+  bau_schlucht(a) {
+    const L = this.L, r = this.r, w = Math.max(6, L.waldB - 3), len = lerp(L.schlucht[0], L.schlucht[1], r());
+    const s = a + 48, art = this.nr < 1 ? 0 : this.nr < 4 ? 1 : 2;
+    const R = this.rampe(s, art, 0, w);
+    const g = { s0: s + R.L, s1: s + R.L + len, len };
+    this.schluchten.push(g);
+    this.idealZu(s, 0); this.iP.push([g.s1 + 30, 0]);
+    // ab Level 3 nur noch ein Beschleuniger, wer ihn verpasst, braucht eigenes Tempo
+    for (const x of this.nr < 2 ? [-3, 0, 3] : [[-3, 0, 3][Math.floor(r() * 3)]]) this.booster.push({ s: a + 8, x });
+    const b = g.s1 + 85;
+    this.breite(a, b, w, .6);
+    return b;
+  }
+  bau_tunnel(a) {
+    const r = this.r, w = 4.5, s0 = a + 38, s1 = s0 + 190 + r() * 50, b = s1 + 38;
+    this.tunnel.push({ s0, s1, R: TUNNEL_R, dir: r() < .5 ? -1 : 1 });
+    this.breite(a, b, w, 1);
+    this.idealZu(a, 0); this.iP.push([b, 0]);
+    for (const x of [-1.6, 1.6]) this.booster.push({ s: a + 10, x });
+    return b;
+  }
+
+  tabellen() {
+    const L = this.L, n = this.n = Math.ceil(this.ende) + RAND + 2;
+    const T = () => new Float32Array(n);
+    this.tX = T(); this.tZ = T(); this.tH = T(); this.tY = T(); this.tW = T(); this.tF = T(); this.tI = T(); this.tB = T();
+    const p1 = this.r() * TAU, p2 = this.r() * TAU;
+    let X = 0, Z = 0, H = 0;
+    const kurz = (P, st, s) => { while (st.i < P.length - 2 && P[st.i + 1][0] < s) st.i++; const a = P[st.i], b = P[st.i + 1]; return lerp(a[1], b[1], smooth((s - a[0]) / Math.max(.01, b[0] - a[0]))); };
+    const a = { i: 0 }, b = { i: 0 }, c = { i: 0 };
+    for (let i = 0; i < n; i++) {
+      const s = i - RAND;
+      const yaw = L.kurve * Math.sin(s / 95 + p1) * .62 + L.kurve * Math.sin(s / 51 + p2) * .32;
+      const g = L.gefaelle * (1 + .18 * Math.sin(s / 140 + p2)) * (s > this.ziel ? Math.max(.12, 1 - (s - this.ziel) / 120) : 1) * smooth((s + 60) / 90 + .25);
+      this.tX[i] = X; this.tZ[i] = Z; this.tY[i] = yaw;
+      this.tH[i] = H + .55 * Math.sin(s / 11 + p1) * smooth((s - 30) / 60);
+      X += Math.sin(yaw); Z += Math.cos(yaw); H -= g;
+      this.tW[i] = kurz(this.wP, a, s); this.tF[i] = kurz(this.fP, b, s); this.tI[i] = kurz(this.iP, c, s);
+      let q = 0; for (const t of this.tunnel) q = Math.max(q, smooth((s - t.s0 + 35) / 33) * smooth((t.s1 + 35 - s) / 33));
+      this.tB[i] = q;
+    }
+  }
+  tab(t, s) {
+    let f = s + RAND; if (f < 0) f = 0; if (f > this.n - 2) f = this.n - 2;
+    const i = f | 0, k = f - i; return t[i] + (t[i + 1] - t[i]) * k;
+  }
+  w(s) { return this.tab(this.tW, s); }
+  ideal(s) { return this.tab(this.tI, s); }
+  H(s) { return this.tab(this.tH, s); }
+  neigung(s) { return (this.H(s - 4) - this.H(s + 4)) / 8; }
+  /* Streckenkoordinaten in Weltkoordinaten */
+  welt(s, x, y, o) {
+    const yaw = this.tab(this.tY, s); o = o || [0, 0, 0];
+    o[0] = this.tab(this.tX, s) - Math.cos(yaw) * x; o[1] = y; o[2] = this.tab(this.tZ, s) + Math.sin(yaw) * x;
+    return o;
+  }
+  yaw(s) { return this.tab(this.tY, s); }
+
+  freiraeumen() { // Landezonen und Anfahrten frei halten
+    this.hindernisse = this.hindernisse.filter(h => {
+      for (const R of this.rampen) if (h.s > R.s0 - 24 && h.s < R.s0 + R.L + 95 && Math.abs(h.x - R.x) < R.hw + 5) return false;
+      for (const g of this.schluchten) if (h.s > g.s0 - 60 && h.s < g.s1 + 75) return false;
+      // Die Ideallinie bleibt immer frei, so ist jede Strecke sicher fahrbar
+      if (h.typ !== 'balken') for (let d = -h.rs - 2; d <= h.rs + 2; d += 1) if (Math.abs(h.x - this.ideal(h.s + d)) < h.rx + 1.1) return false;
+      return Math.abs(h.x) < this.w(h.s) + 1;
+    });
+  }
+  faecher() {
+    const F = this.F = 40, n = Math.ceil((this.ende + RAND) / F) + 2;
+    const mk = () => Array.from({ length: n }, () => []);
+    this.fR = mk(); this.fG = mk(); this.fH = mk();
+    const rein = (f, o, a, b) => { for (let i = Math.floor((a + RAND) / F); i <= Math.floor((b + RAND) / F); i++) if (f[i]) f[i].push(o); };
+    for (const R of this.rampen) rein(this.fR, R, R.s0 - 1, R.s0 + R.L + 1);
+    for (const g of this.schluchten) rein(this.fG, g, g.s0 - 1, g.s1 + 1);
+    for (const h of this.hindernisse) rein(this.fH, h, h.s - 4, h.s + 4);
+  }
+  fach(f, s) { return f[clamp(Math.floor((s + RAND) / this.F), 0, f.length - 1)]; }
+  schluchtBei(s) { for (const g of this.fach(this.fG, s)) if (s > g.s0 && s < g.s1) return g; return null; }
+  tunnelBei(s) { for (const t of this.tunnel) if (s >= t.s0 && s < t.s1) return t; return null; }
+  rampeBei(s, x) { for (const R of this.fach(this.fR, s)) if (s >= R.s0 && s <= R.s0 + R.L && Math.abs(x - R.x) <= R.hw) return R; return null; }
+
+  profil(s, x, fein) { // Querschnitt relativ zur Pistenmitte
+    const w = this.w(s), f = this.tab(this.tF, s), q = this.tab(this.tB, s), ax = Math.abs(x);
+    let y = 0;
+    if (q > 0) { const c = Math.min(ax, Math.min(w, TUNNEL_R - .3)); y += q * (TUNNEL_R - Math.sqrt(TUNNEL_R * TUNNEL_R - c * c)); }
+    const d = ax - w;
+    if (d > 0) {
+      const n = fein ? rauschen(x * .11 + 50, s * .07) : .5;
+      const bank = Math.min(d * d * .05, 1.8 + (d - 6) * .4) + (d > 6 ? (d - 6) * (n - .5) * .55 : 0);
+      const fels = Math.min(d * 4.5, 7 + n * 7) + Math.max(0, d - 2) * (.25 + n * .3);
+      y += lerp(bank, fels, f);
+    }
+    return y;
+  }
+  /* Bodenhöhe für die Physik */
+  G(s, x) {
+    if (this.schluchtBei(s)) return this.H(s) - 40;
+    let y = this.H(s) + this.profil(s, x, false);
+    const R = this.rampeBei(s, x); if (R) y += R.h * rampenProfil((s - R.s0) / R.L);
+    return y;
+  }
+  /* Geländehöhe für die Grafik, ohne Schanzen, die eigene Körper sind */
+  gelaende(s, x) {
+    const g = this.schluchtBei(s), H = this.H(s);
+    if (g) return H - 34 - rauschen(x * .1, s * .3) * 6;
+    const t = this.tunnelBei(s);
+    if (t && s > t.s0) {
+      const n = rauschen(x * .09, s * .05), rand = Math.min(1, Math.min(s - t.s0, t.s1 - s) / 30);
+      return Math.max(H + TUNNEL_R * 2 + 2 + (Math.abs(x) > 14.4 ? 0 : 1) + n * 7 * rand, H + this.profil(s, x, true));
+    }
+    return H + this.profil(s, x, true);
+  }
+
+  kristalleSetzen() {
+    const r = this.r, frei = (s, x) => !this.hindernisse.some(h => Math.abs(h.s - s) < h.rs + 1 && Math.abs(h.x - x) < h.rx + 1);
+    const neu = o => { o.weg = false; this.kristalle.push(o); };
+    for (const A of this.abschnitte) {
+      if (A.typ === 'offen' || A.typ === 'wald' || A.typ === 'eng')
+        for (let s = A.a + 15; s < A.b - 25; s += 62) if (r() < .8) for (let k = 0; k < 5; k++) {
+          const q = s + k * 5, x = this.ideal(q);
+          if (frei(q, x) && !this.rampeBei(q, x)) neu({ s: q, x, h: 1 });
+        }
+    }
+    for (const R of this.rampen) {
+      if (!R.voll && Math.abs(this.ideal(R.s0) - R.x) > 2) continue;
+      const v = Math.sqrt(11 * this.L.gefaelle / .0029), vr = v * R.h / R.L * 1.5;
+      for (let k = 1; k < 6; k++) { const t = k * .22; neu({ s: R.s0 + R.L + v * t, x: R.x, h: R.h + vr * t - 5.5 * t * t + .9, luft: true }); }
+    }
+    for (const t of this.tunnel) for (let d = 0; d < 2; d++) for (let k = 0; k < 14; k++)
+      neu({ s: t.s0 + 28 + d * 88 + k * 5, phi: t.dir * TAU * smooth(k / 13), tunnel: true });
+    this.kristalle.sort((a, b) => a.s - b.s);
+  }
+  dekorieren() { // Bäume und Felsen neben der Piste, nur Grafik
+    const r = this.r, dichte = [1, 2.3, .45, 1.2, .6][this.nr];
+    this.deko = [];
+    for (let s = -50; s < this.ende - 40; s += 3.2) for (const seite of [-1, 1]) {
+      if (r() > dichte * .62) { if (dichte < 1) continue; }
+      const n = dichte > 1 && r() < dichte - 1 ? 2 : 1;
+      for (let k = 0; k < n; k++) {
+        const w = this.w(s), f = this.tab(this.tF, s), x = seite * (w + 3.5 + f * 8 + r() * r() * 48), q = s + r() * 3;
+        if (this.schluchtBei(q) || this.schluchtBei(q - 2) || this.schluchtBei(q + 2)) continue;
+        const t = this.tunnel.some(t => q > t.s0 - 6 && q < t.s1 + 6); if (t && Math.abs(x) < 20) continue;
+        this.deko.push({ typ: r() < (this.nr === 2 ? .35 : .88) ? 'baum' : 'stein', s: q, x, y: this.gelaende(q, x) - .25, dreh: r() * TAU, gr: .8 + r() * .9 });
+      }
+    }
+  }
+}
+root.Strecke = Strecke;
+root.SPIEL_LEVELS = LEVELS;
+root.SB = { clamp, lerp, smooth, zufall, rauschen, rampenProfil, TUNNEL_R, TAU, RAND };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* Fahrphysik, Tricks, Punkte und Autopilot. Läuft ohne Grafik, damit man sie simulieren kann. */
+(function (root) {
+'use strict';
+const { clamp, lerp, smooth, TUNNEL_R: TR, TAU } = root.SB;
+const PI = Math.PI, GRAV = 11, DT = 1 / 120, GRAD = 180 / PI;
+const SPIN_MAX = 560 / GRAD, FLIP_MAX = 440 / GRAD;
+const GRABS = { nose: 'Nose Grab', tail: 'Tail Grab', indy: 'Indy Grab' };
+const SPIN_PKT = [0, 100, 250, 450, 700, 1000, 1400];
+const ab = (v, z, k) => v + (z - v) * (1 - Math.exp(-DT * k));
+
+class Fahrt {
+  constructor(strecke) {
+    this.st = strecke; this.L = strecke.L;
+    this.eingabe = { lenk: 0, hoch: false, runter: false, sprung: false, grab: null };
+    this.t = 0; this.punkte = 0; this.serie = 0; this.stuerze = 0; this.kristalle = 0; this.loopings = 0;
+    this.bester = { name: '', punkte: 0 }; this.trickZahl = 0; this.events = []; this.kIdx = 0; this.vMax = 0;
+    this.modus = 'boden'; this.s = 0; this.x = 0; this.y = strecke.G(0, 0); this.v = 9; this.vx = 0; this.vy = 0;
+    this.phi = 0; this.u = 0; this.loopRef = 0; this.spin = 0; this.spinV = 0; this.flip = 0; this.flipV = 0;
+    this.switch = false; this.ladung = 0; this.schub = 0; this.schutz = 0; this.lage = 0; this.hocke = 0; this.brems = false;
+    this.luftT = 0; this.grab = null; this.grabZeit = {}; this.flipAlt = ''; this.rutscht = 0; this.sprungFrei = true; this.gesprungen = false;
+    this.fertig = false; this.zielT = 0; this.eisig = false; this.tunnelFall = false; this.ueberSchlucht = null; this.rollRest = 0; this.letzteSchlucht = null;
+  }
+  melde(art, d) { this.events.push(Object.assign({ art }, d)); }
+  faktor() { return 1 + Math.min(this.serie, 20) * .1; }
+  steig(s, x) { // Steigung entlang der Strecke, an Kanten einseitig
+    const G = this.st, y = G.G(s, x), a = y - G.G(s - .3, x);
+    if (Math.abs(a) < .6) return a / .3;
+    const b = G.G(s + .3, x) - y; return Math.abs(b) < .6 ? b / .3 : -this.L.gefaelle;
+  }
+  quer(s, x) { const d = this.st.G(s, x + .15) - this.st.G(s, x - .15); return Math.abs(d) > .6 ? 0 : d / .3; }
+
+  schritt() {
+    const e = this.eingabe;
+    this.t += this.modus === 'ziel' ? 0 : DT;
+    this.schutz = Math.max(0, this.schutz - DT); this.schub = Math.max(0, this.schub - DT);
+    this.vMax = Math.max(this.vMax, this.v);
+    if (this.modus === 'boden') this.boden(e);
+    else if (this.modus === 'luft') this.luft(e);
+    else if (this.modus === 'tunnel') this.tunnel(e);
+    else if (this.modus === 'sturz') this.sturz();
+    else if (this.modus === 'ziel') this.auslauf();
+    if (this.modus !== 'sturz' && this.modus !== 'ziel') { this.sammeln(); if (this.s >= this.st.ziel && this.modus === 'boden') this.insZiel(); }
+    this.rollRest = ab(this.rollRest, 0, 4);
+  }
+  tempo(e, faktor) {
+    const st = this.st, hang = st.neigung(this.s);
+    const k = .0034 * (this.modus === 'boden' && e.hoch ? .68 : 1);
+    let a = GRAV * hang - k * this.v * this.v - .35;
+    if (this.schub > 0) a += 9;
+    if (faktor && e.runter) a -= 10;
+    if (this.v < 8) a += 5;
+    this.v = clamp(this.v + a * DT, 3, 46);
+  }
+  boden(e) {
+    const st = this.st;
+    this.brems = e.runter;
+    this.eisig = this.st.eis.some(o => Math.abs(o.s - this.s) < o.rs && Math.hypot((o.s - this.s) / o.rs, (o.x - this.x) / o.rx) < 1);
+    const griff = this.eisig ? .18 : 1;
+    const zielVx = e.lenk * 12.5 * clamp(this.v / 14, .45, 1.1) * (e.hoch ? .82 : 1);
+    this.vx = ab(this.vx, zielVx, 6.5 * griff);
+    this.vx -= this.quer(this.s, this.x) * GRAV * .8 * DT;
+    this.tempo(e, true);
+    this.v -= Math.abs(this.vx) * .05 * DT * (this.eisig ? 0 : 1);
+    this.lage = ab(this.lage, clamp(this.vx / 12, -1, 1), 9);
+    const s2 = this.s + this.v * DT; let x2 = this.x + this.vx * DT;
+    x2 = this.wand(s2, x2);
+    if (this.modus === 'sturz') return;
+    // Sprungkraft laden und auslösen
+    if (e.sprung && this.sprungFrei) this.ladung = Math.min(1, this.ladung + DT / .55);
+    this.hocke = ab(this.hocke, e.sprung ? .5 + this.ladung * .5 : e.hoch ? .75 : .15, 12);
+    const Gn = st.G(s2, x2), noetig = (Gn - this.y) / DT;
+    const kante = noetig < this.vy - 2.5;
+    if ((!e.sprung && this.ladung > 0) || (kante && this.ladung > 0)) {
+      const R = st.rampeBei(this.s, this.x), kraft = R ? 1.8 + 2.2 * this.ladung : 3.2 + 3.4 * this.ladung;
+      this.vy = this.v * this.steig(this.s, this.x) + kraft;
+      this.sprungFrei = !e.sprung; this.abheben(true);
+      this.y += this.vy * DT; this.s = s2; this.x = x2; return;
+    }
+    if (!e.sprung) this.sprungFrei = true;
+    if (kante) { this.abheben(false); this.y += this.vy * DT; this.s = s2; this.x = x2; return; }
+    this.s = s2; this.x = x2; this.y = Gn;
+    this.vy = clamp(this.v * this.steig(s2, x2) + this.vx * this.quer(s2, x2), -1.5 * this.v, .8 * this.v);
+    const t = st.tunnelBei(this.s); if (t) return this.inTunnel(t);
+    this.kollision();
+  }
+  wand(s, x) {
+    const w = this.st.w(s), f = this.st.tab(this.st.tF, s), max = w + lerp(3.5, -.35, f);
+    if (Math.abs(x) <= max) return x;
+    const nach = Math.sign(x) * this.vx;
+    if (f > .5 && nach > 9 && this.schutz <= 0 && this.modus === 'boden') { this.stuerzen('Felswand touchiert'); return Math.sign(x) * max; }
+    if (nach > 1.5 && f > .5) { this.melde('streifen'); this.v *= .96; }
+    this.vx = -Math.sign(x) * Math.max(0, nach) * .35;
+    return Math.sign(x) * max;
+  }
+  abheben(sprung) {
+    this.modus = 'luft'; this.luftT = 0; this.spin = 0; this.spinV = 0; this.flip = 0; this.flipV = 0; this.grab = null; this.grabZeit = {};
+    this.ladung = 0; this.flipAlt = this.eingabe.hoch ? 'h' : this.eingabe.runter ? 'r' : ''; // gehaltene Taste zählt erst nach dem Loslassen
+    this.gesprungen = sprung; this.luftPrognose = this.prognose(); this.startY = this.y;
+    const vr = this.vy + this.v * this.L.gefaelle; if (vr > 16) this.vy -= vr - 16;
+    this.melde('absprung', { sprung });
+  }
+  prognose() { // Zeit bis zur Landung
+    let t = 0;
+    while (t < 6) { t += .04; if (this.y + this.vy * t - .5 * GRAV * t * t <= this.st.G(this.s + this.v * t, this.x + this.vx * t)) return t; }
+    return t;
+  }
+  luft(e) {
+    const st = this.st;
+    this.luftT += DT; this.brems = false;
+    this.v = clamp(this.v - .0006 * this.v * this.v * DT, 3, 46);
+    this.vx = ab(this.vx, this.vx * .6, .5);
+    this.vy -= GRAV * DT;
+    this.y += this.vy * DT; this.s += this.v * DT; this.x = this.wand(this.s, this.x + this.vx * DT);
+    this.hocke = ab(this.hocke, this.grab || Math.abs(this.flipV) > 2 ? 1 : .45, 9);
+    this.lage = ab(this.lage, 0, 3);
+    if ((this.flipAlt === 'h' && !e.hoch) || (this.flipAlt === 'r' && !e.runter)) this.flipAlt = '';
+    if (!e.sprung) this.sprungFrei = true;
+    if (!this.tunnelFall) this.drehen(e);
+    const g = st.schluchtBei(this.s); if (g) this.ueberSchlucht = g;
+    const boden = st.G(this.s, this.x);
+    const t = st.tunnelBei(this.s);
+    if (t) {
+      if (this.tunnelFall) {
+        const c = Math.min(Math.abs(this.x), TR - .3), yT = st.H(this.s) + TR - Math.sqrt(TR * TR - c * c);
+        if (this.y > yT) return;
+        this.tunnelFall = false; this.phi = Math.asin(clamp(this.x / TR, -.9, .9)); this.u = 0; this.loopRef = Math.round(this.phi / TAU); this.loopDreh = 0; this.modus = 'tunnel';
+        this.v *= .7; this.schutz = 1; this.melde('landung', { hart: true }); return;
+      }
+      this.landen(); if (this.modus !== 'sturz') this.inTunnel(t); return;
+    }
+    this.tunnelFall = false;
+    if (g && this.y < st.H(this.s) - 7) return this.stuerzen('In die Schlucht gefallen');
+    if (!g && this.y <= boden) {
+      if (boden - this.y > 1.6) return this.stuerzen(this.ueberSchlucht ? 'Schluchtkante erwischt' : 'Hart aufgeprallt');
+      this.y = boden; return this.landen();
+    }
+    this.kollision();
+  }
+  drehen(e) {
+    const rest = this.prognoseKurz();
+    const spinAktiv = Math.abs(e.lenk) > .3 && this.luftT > .16, vor = e.hoch && this.flipAlt !== 'h', rueck = e.runter && this.flipAlt !== 'r', flipAktiv = vor !== rueck;
+    if (spinAktiv) this.spinV = ab(this.spinV, e.lenk * SPIN_MAX, 9);
+    else { // Landehilfe: sanft zur nächsten sauberen Position
+      const z = Math.round((this.spin + this.spinV * .14) / PI) * PI;
+      this.spinV = ab(this.spinV, clamp((z - this.spin) * 8, -SPIN_MAX, SPIN_MAX), 14);
+    }
+    if (flipAktiv) this.flipV = ab(this.flipV, (vor ? 1 : -1) * FLIP_MAX, 8);
+    else {
+      const z = Math.round((this.flip + this.flipV * .22) / TAU) * TAU;
+      this.flipV = ab(this.flipV, clamp((z - this.flip) * 8, -FLIP_MAX, FLIP_MAX), 14);
+    }
+    this.spin += this.spinV * DT; this.flip += this.flipV * DT;
+    const vorher = this.grab; this.grab = e.grab && this.luftT > .1 ? e.grab : null;
+    if (this.grab) { this.grabZeit[this.grab] = (this.grabZeit[this.grab] || 0) + DT; if (vorher !== this.grab) this.melde('grab'); }
+    this.landeRest = rest;
+  }
+  prognoseKurz() { const h = this.y - this.st.G(this.s, this.x), vr = this.vy + this.v * this.L.gefaelle; return h > 20 ? 1 : (vr + Math.sqrt(Math.max(0, vr * vr + 2 * GRAV * Math.max(0, h)))) / GRAV; }
+
+  landen() {
+    const st = this.st, luftT = this.luftT;
+    const nSpin = Math.round(this.spin / PI), nFlip = Math.round(this.flip / TAU);
+    const dS = Math.abs(this.spin - nSpin * PI) * GRAD, dF = Math.abs(this.flip - nFlip * TAU) * GRAD, tol = this.L.landeTol;
+    this.modus = 'boden'; this.vy = this.v * this.steig(this.s, this.x);
+    if (luftT > .3 && (dS > tol || dF > tol + 6)) return this.stuerzen(dF > tol + 6 ? 'Salto nicht fertig gedreht' : 'Quer gelandet');
+    const teile = [], sauber = dS < 20 && dF < 25 && !this.grab;
+    let p = 0; const aS = Math.abs(nSpin), aF = Math.abs(nFlip);
+    if (aF) { teile.push((aF > 1 ? (['', '', 'Doppel-', 'Dreifach-', 'Vierfach-'][aF] || aF + 'x ') : '') + (nFlip > 0 ? 'Frontflip' : 'Backflip')); p += [0, 500, 1300, 2400, 3800][Math.min(aF, 4)]; }
+    if (aS) { teile.push(String(aS * 180)); p += aS < 7 ? SPIN_PKT[aS] : 1400 + (aS - 6) * 500; }
+    for (const g in this.grabZeit) if (this.grabZeit[g] > .18) { teile.push(GRABS[g]); p += 100 + Math.round(this.grabZeit[g] * 15) * 10; }
+    if (aS % 2) this.switch = !this.switch;
+    this.spin = 0; this.flip = 0; this.spinV = 0; this.flipV = 0; this.grab = null;
+    let schlucht = false;
+    if (this.ueberSchlucht) { schlucht = true; this.ueberSchlucht = null; }
+    if (luftT > 1.5 && !teile.length && !schlucht) { teile.push('Weiter Sprung'); p += 60; }
+    if (schlucht) { teile.push('Schlucht übersprungen'); p += 200; }
+    if (teile.length) {
+      const kombi = 1 + (teile.length - 1) * .25;
+      p = p * kombi * (sauber ? 1.2 : dS > 35 || dF > 40 || this.grab ? .6 : 1) * this.faktor();
+      this.trick(teile.join(' + '), p, sauber);
+    }
+    this.melde('landung', { hart: luftT > 1.4, luftT });
+    if (!sauber && luftT > .3) this.v *= .93;
+  }
+  trick(name, p, sauber) {
+    p = Math.round(p / 10) * 10; this.punkte += p; this.serie++; this.trickZahl++;
+    if (p > this.bester.punkte) this.bester = { name, punkte: p };
+    this.melde('trick', { name, punkte: p, sauber, faktor: this.faktor() });
+  }
+
+  inTunnel(t) {
+    this.modus = 'tunnel'; this.tun = t; this.ladung = 0; this.sprungFrei = false; this.brems = false;
+    this.phi = Math.asin(clamp(this.x / TR, -.95, .95)); this.u = this.vx; this.loopRef = 0; this.loopDreh = 0;
+    this.melde('tunnel', { schnell: this.v >= this.L.loopTempo });
+  }
+  tunnel(e) {
+    const st = this.st, vL = this.L.loopTempo;
+    this.tempo(e, true); this.s += this.v * DT;
+    const A = 15 * clamp(Math.pow(this.v / vL, 2), .3, 1.6);
+    this.u += (e.lenk * A - GRAV * Math.sin(this.phi) - this.u * .55) * DT;
+    this.u = clamp(this.u, -17, 17);
+    const vor = Math.trunc(this.phi / TAU);
+    this.phi += this.u / TR * DT;
+    this.lage = ab(this.lage, e.lenk * .5, 8); this.hocke = ab(this.hocke, .5, 8);
+    if (Math.trunc(this.phi / TAU) !== vor && Math.abs(this.phi) >= TAU) {
+      // ganze Runde geschafft
+      this.phi -= Math.sign(this.phi) * TAU; this.loopDreh++; this.loopings++;
+      this.trick(['', 'Looping', 'Doppel-Looping', 'Dreifach-Looping'][this.loopDreh] || this.loopDreh + 'x Looping', (600 + 300 * this.loopDreh) * this.faktor(), true);
+    }
+    const c = Math.cos(this.phi);
+    this.x = TR * Math.sin(this.phi); this.y = st.H(this.s) + TR * (1 - c);
+    if (c < -.1 && this.v < vL * .97) { // zu langsam, fällt von der Decke
+      this.modus = 'luft'; this.tunnelFall = true; this.luftT = 0; this.vy = -this.v * this.L.gefaelle; this.vx = 0; this.serie = 0; this.rollRest = this.phi; this.spin = this.flip = 0; this.grab = null;
+      this.y -= .3; this.melde('hinweis', { text: 'Zu langsam für den Looping' }); return;
+    }
+    const t = st.tunnelBei(this.s);
+    if (!t) {
+      const p = Math.atan2(Math.sin(this.phi), c); this.rollRest = p;
+      this.vx = clamp(this.u * c, -7, 7); this.x = clamp(this.x, -4.1, 4.1);
+      const G = st.G(this.s, this.x);
+      if (this.y > G + .5) { this.vy = -this.v * this.L.gefaelle + clamp(this.u * Math.sin(p), -4, 3); this.abheben(false); }
+      else { this.modus = 'boden'; this.y = G; this.vy = this.v * this.steig(this.s, this.x); }
+      this.phi = 0;
+    }
+  }
+
+  kollision() {
+    if (this.schutz > 0) return;
+    const st = this.st;
+    for (const h of st.fach(st.fH, this.s)) {
+      if (h.weg) continue;
+      const ds = Math.abs(h.s - this.s), dx = Math.abs(h.x - this.x);
+      if (ds < h.rs + .35 && dx < h.rx + .3) {
+        if (this.y - (st.H(h.s) + st.profil(h.s, h.x)) > h.h * .92) continue;
+        if (h.weich) { h.weg = true; this.v *= .88; this.punkte += 50; this.melde('schneemann', { h }); continue; }
+        this.stuerzen({ baum: 'Baum erwischt', stein: 'Fels erwischt', stamm: 'Über den Stamm gestolpert', balken: 'Über den Stamm gestolpert', fahrzeug: 'Pistenfahrzeug gerammt' }[h.typ]); return;
+      } else if (ds < .3 && dx < h.rx + 1.25 && h.typ !== 'balken' && h.nah !== this && this.v > 14) { h.nah = this; this.punkte += 40; this.melde('knapp', { punkte: 40 }); }
+    }
+  }
+  stuerzen(grund) {
+    if (this.modus === 'sturz') return;
+    this.modus = 'sturz'; this.sturzT = 0; this.stuerze++; this.serie = 0; this.ladung = 0; this.schub = 0; this.tunnelFall = false;
+    this.sturzV = this.v; this.vy = Math.max(this.vy, 3); this.grab = null; this.melde('sturz', { grund });
+  }
+  sturz() {
+    const st = this.st, g = st.schluchtBei(this.s) || this.ueberSchlucht;
+    this.sturzT += DT;
+    if (!g) {
+      this.v = ab(this.v, 0, 2.6); this.s += this.v * DT; this.x = clamp(this.x + this.vx * DT * .4, -st.w(this.s) + .4, st.w(this.s) - .4);
+      this.vy -= GRAV * 1.6 * DT; this.y += this.vy * DT;
+      const G = st.G(this.s, this.x); if (st.schluchtBei(this.s)) { this.s -= this.v * DT; } else if (this.y < G) { this.y = G; this.vy = Math.abs(this.vy) > 3 ? Math.abs(this.vy) * .3 : 0; }
+    } else { this.vy -= GRAV * DT; this.y += this.vy * DT; this.s = clamp(this.s + this.v * DT * .2, g.s0 + 1, g.s1 - 1); }
+    this.flip += Math.max(0, 1.1 - this.sturzT) * 9 * DT;
+    if (this.sturzT > 1.7) {
+      if (g) this.s = g.s1 + 8;
+      const z = st.fach(st.fH, this.s);
+      let x = st.ideal(this.s + 6); for (const h of z) if (h.typ === 'balken' && h.s > this.s - 1 && h.s < this.s + 22) this.s = h.s + 2;
+      x = clamp(x, -st.w(this.s) + 1, st.w(this.s) - 1);
+      this.ueberSchlucht = null; this.modus = 'boden'; this.x = x; this.vx = 0; this.y = st.G(this.s, x); this.v = 13; this.vy = this.v * this.steig(this.s, x);
+      this.flip = this.spin = this.flipV = this.spinV = 0; this.schutz = 2; this.schub = .5; this.rollRest = 0; this.lage = 0; this.sprungFrei = !this.eingabe.sprung; this.melde('neustart');
+    }
+  }
+  sammeln() {
+    const K = this.st.kristalle;
+    while (this.kIdx < K.length && K[this.kIdx].s < this.s - 3) this.kIdx++;
+    for (let i = this.kIdx; i < K.length && K[i].s < this.s + 2; i++) {
+      const k = K[i]; if (k.weg || Math.abs(k.s - this.s) > 1.4) continue;
+      let da;
+      if (k.tunnel) da = this.modus === 'tunnel' && Math.abs(Math.atan2(Math.sin(k.phi - this.phi), Math.cos(k.phi - this.phi))) < .42;
+      else { const y = this.st.H(k.s) + this.st.profil(k.s, k.x) + k.h; da = Math.abs(k.x - this.x) < (k.luft ? 3 : 1.7) && Math.abs(y - this.y - .9) < (k.luft ? 3.2 : 1.8); }
+      if (da) { k.weg = true; this.kristalle++; this.punkte += 50; this.melde('kristall', { k }); }
+    }
+    if (this.modus === 'boden') for (const b of this.st.booster) if (Math.abs(b.s - this.s) < 2.5 && Math.abs(b.x - this.x) < 1.6 && this.schub < .5) { this.schub = 1.1; this.melde('schub'); }
+  }
+  insZiel() { this.modus = 'ziel'; this.zeitBonus = Math.max(0, Math.round((210 - this.t) * 2) * 10); this.punkte += this.zeitBonus; this.melde('ziel'); }
+  auslauf() {
+    const st = this.st; this.zielT += DT; this.v = Math.max(0, this.v - 8 * DT); this.vx = ab(this.vx, this.v > 4 ? 5 : 0, 2);
+    this.s += this.v * DT; this.x += this.vx * DT; this.x = clamp(this.x, -12, 12); this.y = st.G(this.s, this.x); this.lage = ab(this.lage, this.v > 1 ? .8 : 0, 3); this.brems = this.v > 1;
+    this.hocke = ab(this.hocke, this.zielT > 2 ? 0 : .4, 4); if (this.zielT > 3.2) this.fertig = true;
+  }
+}
+
+/* Autopilot: Menühintergrund und automatische Tests. koennen 0 bis 1 */
+class Autopilot {
+  constructor(f, koennen, seed) { this.f = f; this.k = koennen; this.r = root.SB.zufall(seed || 1); this.plan = null; this.ladeBis = 0; }
+  denke() {
+    const f = this.f, e = f.eingabe, st = f.st;
+    e.grab = null; e.runter = false;
+    if (f.modus === 'boden') {
+      this.plan = null;
+      const la = clamp(f.v * .5, 7, 16), will = (st.ideal(f.s + la) - f.x) / (la / f.v);
+      e.lenk = clamp(will / 11, -1, 1); if (Math.abs(e.lenk) < .04) e.lenk = 0;
+      e.hoch = this.k > .3 && Math.abs(will) < 5;
+      let lade = false;
+      for (const h of st.fach(st.fH, f.s).concat(st.fach(st.fH, f.s + 30))) if ((h.typ === 'balken' || h.typ === 'stamm') && Math.abs(h.x - f.x) < h.rx + .5) { const d = h.s - f.s; if (d > f.v * .28 && d < f.v * .75) lade = true; }
+      for (const R of st.rampen) if (f.s > R.s0 - f.v * .3 && f.s < R.s0 + R.L && Math.abs(f.x - R.x) < R.hw && (this.k > .5 || R.voll)) lade = true;
+      e.sprung = lade;
+    } else if (f.modus === 'luft') {
+      e.sprung = false;
+      if (!this.plan) {
+        const T = f.prognose() - .45, W = this.r(); this.plan = { spin: 0, flip: 0, grab: null, dir: this.r() < .5 ? -1 : 1 };
+        const S = Math.floor(Math.max(0, T * .92 * SPIN_MAX / PI) * this.k), F = Math.floor(Math.max(0, T * .9 * FLIP_MAX / TAU) * Math.min(1, this.k + .1));
+        if (T > .35) { if (W < .45) this.plan.spin = S; else if (W < .8 && F) { this.plan.flip = F; this.plan.spin = Math.min(S, 2); } else this.plan.spin = Math.min(S, 2);
+          if (T > .7) this.plan.grab = ['nose', 'tail', 'indy'][Math.floor(this.r() * 3)]; }
+      }
+      const p = this.plan, rest = f.prognoseKurz();
+      e.lenk = Math.abs(f.spin) + Math.abs(f.spinV) * .14 < p.spin * PI - .5 && rest > .22 ? p.dir : 0;
+      const fl = Math.abs(f.flip) + Math.abs(f.flipV) * .22 < p.flip * TAU - 1.2 && rest > .25 && f.luftT > .05;
+      e.hoch = fl && p.dir > 0; e.runter = fl && p.dir < 0;
+      if (p.grab && rest > .4 && f.luftT > .25) e.grab = p.grab;
+    } else if (f.modus === 'tunnel') {
+      e.sprung = false; e.hoch = false;
+      const rest = f.tun.s1 - f.s, w = Math.atan2(Math.sin(f.phi), Math.cos(f.phi));
+      if (this.k > .4 && f.v > f.L.loopTempo * 1.02 && (rest > f.v * 3.6 || Math.abs(w) > 1.6)) e.lenk = f.tun.dir;
+      else e.lenk = clamp(-w * 2 - f.u * .2, -1, 1);
+    } else { e.lenk = 0; e.hoch = false; e.sprung = false; }
+  }
+}
+root.Fahrt = Fahrt; root.Autopilot = Autopilot; root.SB.DT = DT;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* 3D-Darstellung mit reinem WebGL2, ohne fremde Bibliotheken. */
+(function (root) {
+'use strict';
+const { clamp, lerp, smooth, zufall, rampenProfil, TUNNEL_R: TR, TAU, RAND } = root.SB;
+const V = {
+  sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+  mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  len: a => Math.hypot(a[0], a[1], a[2]), norm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
+  mix: (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)],
+};
+const M = {
+  mul(a, b) { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; },
+  basis: (x, y, z, p) => new Float32Array([x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, p[0], p[1], p[2], 1]),
+  verschieb: (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]),
+  rx: a => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); },
+  ry: a => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); },
+  rz: a => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); },
+  persp(f, a, n, w) { const t = 1 / Math.tan(f / 2); return new Float32Array([t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (w + n) / (n - w), -1, 0, 0, 2 * w * n / (n - w), 0]); },
+  ortho(r, n, f) { return new Float32Array([1 / r, 0, 0, 0, 0, 1 / r, 0, 0, 0, 0, -2 / (f - n), 0, 0, 0, -(f + n) / (f - n), 1]); },
+  blick(e, z, up) { const f = V.norm(V.sub(z, e)), s = V.norm(V.cross(f, up)), u = V.cross(s, f);
+    return new Float32Array([s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -V.dot(s, e), -V.dot(u, e), V.dot(f, e), 1]); },
+};
+
+/* ---------- Körperbau ---------- */
+class Bau {
+  constructor() { this.d = []; }
+  ecke(p, n, c, a, u, v) { this.d.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2], a || 0, u || 0, v || 0); }
+  drei(a, b, c, f, em) { const n = V.norm(V.cross(V.sub(b, a), V.sub(c, a))); this.ecke(a, n, f, em); this.ecke(b, n, f, em); this.ecke(c, n, f, em); }
+  vier(a, b, c, d, f, em) { this.drei(a, b, c, f, em); this.drei(a, c, d, f, em); }
+  quader(x, y, z, bx, by, bz, f, em) { // Mitte und halbe Kantenlängen
+    const p = (i, j, k) => [x + i * bx, y + j * by, z + k * bz];
+    this.vier(p(-1, 1, -1), p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1), f, em); this.vier(p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1), p(-1, -1, 1), f, em);
+    this.vier(p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1), f, em); this.vier(p(-1, -1, -1), p(-1, 1, -1), p(1, 1, -1), p(1, -1, -1), f, em);
+    this.vier(p(1, -1, -1), p(1, 1, -1), p(1, 1, 1), p(1, -1, 1), f, em); this.vier(p(-1, -1, -1), p(-1, -1, 1), p(-1, 1, 1), p(-1, 1, -1), f, em);
+  }
+  kegel(y0, r0, y1, r1, n, f0, f1, wackel, em) { // Kegelstumpf um die y-Achse, Farbe unten und oben
+    for (let i = 0; i < n; i++) {
+      const w = k => { const a = k % n / n * TAU, q = wackel ? 1 + wackel * Math.sin((k % n) * 2.4) : 1; return [Math.cos(a) * q, Math.sin(a) * q]; };
+      const [ca, sa] = w(i), [cb, sb] = w(i + 1), st = (r0 - r1) / (y1 - y0 || 1);
+      const na = V.norm([ca, st, sa]), nb = V.norm([cb, st, sb]);
+      const A = [ca * r0, y0, sa * r0], B = [cb * r0, y0, sb * r0], C = [cb * r1, y1, sb * r1], D = [ca * r1, y1, sa * r1];
+      this.ecke(A, na, f0, em); this.ecke(D, na, f1, em); this.ecke(C, nb, f1, em);
+      this.ecke(A, na, f0, em); this.ecke(C, nb, f1, em); this.ecke(B, nb, f0, em);
+    }
+  }
+  kugel(x, y, z, r, f, n, m, em, sy) {
+    n = n || 10; m = m || 6; sy = sy || 1;
+    const p = (i, j) => { const a = i / n * TAU, b = j / m * Math.PI - Math.PI / 2; return [Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)]; };
+    const e = q => this.ecke([x + q[0] * r, y + q[1] * r * sy, z + q[2] * r], q, f, em);
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = p(i, j), b = p(i + 1, j), c = p(i + 1, j + 1), d = p(i, j + 1); e(a); e(d); e(c); e(a); e(c); e(b); }
+  }
+  feld() { return new Float32Array(this.d); }
+}
+const GEO = {
+  baum() { const b = new Bau(), g = [.07, .20, .16], h = [.20, .36, .28], sn = [.93, .96, 1];
+    b.kegel(0, .24, 1.5, .18, 6, [.27, .18, .13], [.27, .18, .13]);
+    b.kegel(1.0, 1.75, 2.7, .75, 9, g, h, .12); b.kegel(2.7, .75, 3.0, .45, 9, h, sn, .12);
+    b.kegel(2.4, 1.38, 4.0, .5, 9, g, h, .12); b.kegel(4.0, .5, 4.3, .3, 9, h, sn, .12);
+    b.kegel(3.8, 1.0, 5.6, .16, 9, g, sn, .12); b.kegel(5.6, .16, 6.2, 0, 7, sn, sn); return b; },
+  stein() { const b = new Bau(), r = zufall(5), n = 8, m = 5, P = [];
+    for (let j = 0; j <= m; j++) { P.push([]); for (let i = 0; i < n; i++) { const a = i / n * TAU, t = j / m * 1.5, q = 1 + (r() - .5) * .3; P[j].push([Math.cos(a) * Math.cos(t) * 1.45 * q, Math.sin(t) * 1.2 * q - .15, Math.sin(a) * Math.cos(t) * 1.25 * q]); } }
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const k = (i + 1) % n, f = j >= 3 ? [.93, .95, .99] : V.mul([.40, .42, .48], .8 + r() * .4); b.vier(P[j][i], P[j + 1][i], P[j + 1][k], P[j][k], f); } return b; },
+  stamm() { const b = new Bau(), t = new Bau(); t.kegel(-2.6, .4, 2.6, .34, 9, [.38, .25, .16], [.42, .28, .18]); t.kegel(-2.62, 0, -2.6, .4, 9, [.78, .62, .42], [.78, .62, .42]); t.kegel(2.6, .34, 2.62, 0, 9, [.78, .62, .42], [.78, .62, .42]);
+    for (let i = 0; i < t.d.length; i += 12) { const q = t.d.slice(i, i + 12), oben = q[3] > .5; b.d.push(q[1], q[0] + .36, q[2], q[4], q[3], q[5], oben ? .93 : q[6], oben ? .95 : q[7], oben ? 1 : q[8], 0, 0, 0); } return b; },
+  schneemann() { const b = new Bau(), s = [.95, .97, 1]; b.kugel(0, .5, 0, .62, s); b.kugel(0, 1.25, 0, .44, s); b.kugel(0, 1.82, 0, .3, s);
+    b.kegel(2.02, .36, 2.07, .36, 10, [.1, .12, .16], [.1, .12, .16]); b.kegel(2.05, .23, 2.45, .22, 10, [.12, .14, .19], [.12, .14, .19]); b.kegel(2.45, .22, 2.46, 0, 10, [.12, .14, .19], [.12, .14, .19]);
+    b.kegel(1.52, .35, 1.64, .33, 10, [.85, .2, .15], [.85, .2, .15]); b.quader(0, 1.82, -.42, .05, .05, .2, [.98, .5, .1]); b.quader(-.1, 1.93, -.27, .035, .035, .03, [.05, .05, .08]); b.quader(.1, 1.93, -.27, .035, .035, .03, [.05, .05, .08]); return b; },
+  fahrzeug() { const b = new Bau(), rot = [.86, .16, .12], d = [.10, .11, .14]; b.quader(-1.5, .5, 0, .5, .5, 2.5, d); b.quader(1.5, .5, 0, .5, .5, 2.5, d); b.quader(0, 1.15, -.2, 1.5, .45, 2.1, rot);
+    b.quader(0, 2.05, .5, 1.15, .6, .95, [.16, .24, .32]); b.quader(0, 2.72, .5, 1.25, .1, 1.05, rot); b.quader(0, .65, 3.0, 2.2, .6, .12, [.95, .72, .1]); b.quader(0, 1.75, -1.5, 1.2, .2, .6, [.7, .72, .76]);
+    b.quader(-.8, 2.9, .5, .16, .12, .12, [1, .62, .1], 1); b.quader(.8, 2.9, .5, .16, .12, .12, [1, .62, .1], 1); b.quader(-.9, 1.3, -2.32, .2, .12, .04, [1, .15, .1], 1); b.quader(.9, 1.3, -2.32, .2, .12, .04, [1, .15, .1], 1); return b; },
+  pfosten() { const b = new Bau(); b.kegel(0, .07, 1.5, .07, 6, [1, 1, 1], [1, 1, 1]); b.kegel(1.5, .24, 1.85, .24, 8, [1, 1, 1], [1, 1, 1]); return b; },
+  lampe() { const b = new Bau(), g = [.3, .32, .38]; b.kegel(0, .16, 9, .1, 6, g, g); b.quader(0, 9, .5, .8, .16, .4, g); b.quader(0, 8.8, .5, .7, .06, .34, [1, .93, .75], 1); return b; },
+  kristall() { const b = new Bau(), f = [.10, .85, .95], h = [.65, 1, 1], o = [0, .62, 0], u = [0, -.62, 0], p = i => [Math.cos(i / 6 * TAU) * .36, 0, Math.sin(i / 6 * TAU) * .36];
+    for (let i = 0; i < 6; i++) { b.drei(p(i), o, p(i + 1), i % 2 ? f : h, .5); b.drei(p(i + 1), u, p(i), i % 2 ? h : f, .5); } return b; },
+  mensch() { const b = new Bau(); b.kegel(0, .2, .85, .24, 7, [.14, .16, .22], [.14, .16, .22]); b.kegel(.8, .3, 1.45, .24, 7, [1, 1, 1], [1, 1, 1]); b.kugel(0, 1.68, 0, .19, [.85, .66, .54], 7, 5); b.kegel(1.72, .21, 1.95, .1, 7, [1, 1, 1], [1, 1, 1]); return b; },
+  rohr() { const b = new Bau(); b.kegel(0, 1, 1, 1, 10, [1, 1, 1], [1, 1, 1]); return b; },
+  kugel() { const b = new Bau(); b.kugel(0, 0, 0, 1, [1, 1, 1], 14, 10); return b; },
+  brett() { const b = new Bau(), n = 14, L = .82, P = [];
+    for (let i = 0; i <= n; i++) { const t = i / n * 2 - 1, a = Math.abs(t), w = .15 * Math.sqrt(Math.max(0, 1 - Math.pow(a, 7))) * (1 - .12 * Math.cos(t * 1.5)) + .008; P.push([w, a > .78 ? Math.pow((a - .78) / .22, 2) * .11 : 0, t * L]); }
+    for (let i = 0; i < n; i++) { const [w, y, z] = P[i], [q, u, v] = P[i + 1], f = i % 5 < 2 ? [.98, .82, .12] : [.08, .55, .62];
+      b.vier([-w, y + .03, z], [-q, u + .03, v], [q, u + .03, v], [w, y + .03, z], f); b.vier([-w, y, z], [w, y, z], [q, u, v], [-q, u, v], [.95, .35, .08]);
+      b.vier([w, y, z], [w, y + .03, z], [q, u + .03, v], [q, u, v], [.1, .1, .12]); b.vier([-w, y, z], [-q, u, v], [-q, u + .03, v], [-w, y + .03, z], [.1, .1, .12]); } return b; },
+};
+
+/* ---------- Shader ---------- */
+const VS = inst => `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC; layout(location=3) in vec2 aU;
+${inst ? 'layout(location=4) in vec4 iA; layout(location=5) in vec4 iB;' : 'uniform mat4 uM;'}
+uniform mat4 uVP; uniform vec3 uTint; uniform float uDreh;
+out vec3 vP; out vec3 vN; out vec4 vC; out vec2 vU;
+void main(){
+${inst ? `float a=iA.w+uDreh; float c=cos(a), s=sin(a); vec3 p=aP*iB.x; if(uDreh!=0.) p.y+=sin(uDreh+iA.x)*.12;
+  vP=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z)+iA.xyz; vN=vec3(c*aN.x+s*aN.z,aN.y,-s*aN.x+c*aN.z); vC=vec4(aC.rgb*iB.yzw,aC.a);`
+  : `vP=(uM*vec4(aP,1.)).xyz; vN=mat3(uM)*aN; vC=vec4(aC.rgb*uTint,aC.a);`}
+  vU=aU; gl_Position=uVP*vec4(vP,1.); }`;
+const FS = `#version 300 es
+precision highp float; precision highp sampler2DShadow;
+in vec3 vP; in vec3 vN; in vec4 vC; in vec2 vU; out vec4 o;
+uniform int uMat; uniform vec3 uAuge, uSonne, uLicht, uAmb, uNebelF; uniform float uNebel, uSonneAn, uT; uniform mat4 uSM; uniform sampler2DShadow uSh;
+uniform vec4 uLamp[8]; uniform vec3 uLampF;
+float h3(vec3 p){ p=fract(p*.3183+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); float a=h3(vec3(i,1.)),b=h3(vec3(i+vec2(1,0),1.)),c=h3(vec3(i+vec2(0,1),1.)),d=h3(vec3(i+1.,1.)); return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
+float schatten(vec3 n){ vec4 q=uSM*vec4(vP+n*(.12+.25*(1.-max(dot(n,uSonne),0.))),1.); vec3 p=q.xyz*.5+.5; if(any(lessThan(p.xy,vec2(.01)))||any(greaterThan(p.xy,vec2(.99)))||p.z>1.) return 1.;
+  float s=0.; for(int i=0;i<4;i++){ vec2 d=(vec2(i&1,i>>1)-.5)*1.4/2048.; s+=texture(uSh,vec3(p.xy+d,p.z-.0012)); } return s*.25; }
+void main(){
+  vec3 zu=uAuge-vP; float dist=length(zu); vec3 blick=zu/dist;
+  float neb=1.-exp(-pow(dist*uNebel,1.6));
+  if(uMat==3){ o=vec4(mix(vC.rgb,vec3(1.),neb),1.); return; }
+  vec3 n=normalize(vN); vec3 f=vC.rgb; float glanz=0., em=vC.a;
+  if(uMat==1){
+    vec3 g=normalize(cross(dFdx(vP),dFdy(vP))); if(g.y<.12&&dot(g,blick)<0.||g.y<-.12) g=-g;
+    float steil=smoothstep(.45,.30,g.y); float aus=max(smoothstep(.98,1.12,vC.a),steil); n=normalize(mix(n,g,aus)); em=0.;
+    float fern=clamp(1.-dist/70.,0.,1.);
+    float rille=sin(vU.x*11.)*(1.-aus)*fern; f*=1.+rille*.028; f*=.965+.05*ns(vP.xz*.35);
+    float fels=smoothstep(.70,.56,g.y+ .1*ns(vP.xz*.6))*max(smoothstep(1.0,1.06,vC.a),steil);
+    if(vC.a>8.) { fels=1.; }
+    vec3 st=mix(vec3(.30,.32,.38),vec3(.47,.47,.51),ns(vec2(vP.y*1.3,(vP.x+vP.z)*.25))); if(vC.a>8.) st*=vec3(.62,.80,1.05);
+    f=mix(f,st,fels);
+    glanz=step(.9975,h3(floor(vP*55.)))*clamp(1.-dist/22.,0.,1.)*(1.-fels)*.8;
+  }
+  if(em>1.5){ // Tunnelröhre, von Lichtringen beleuchtet
+    float d=abs(fract(vU.y/16.+.5)-.5)*16.; float l=.30+1.15*exp(-d*.42);
+    float ri=smoothstep(.93,1.,abs(sin(vU.x*7.)))*.10; float bo=abs(vU.x>3.14159?vU.x-6.28318:vU.x); f=mix(f,vec3(1.,1.04,1.08),smoothstep(.72,.60,bo)*.85);
+    f=f*(l+ri)*(.9+.2*ns(vec2(vU.x*9.,vU.y*.8)));
+    o=vec4(mix(f,uNebelF,neb*.55),1.); return; }
+  if(dot(n,blick)<0.&&uMat!=1) n=-n;
+  float nl=max(dot(n,uSonne),0.); float sh=uSonneAn>.01&&nl>0.?schatten(n):0.;
+  vec3 li=uAmb*(.82+.18*n.y)+uLicht*nl*sh*uSonneAn*.62;
+  for(int i=0;i<8;i++){ if(uLamp[i].w<=0.) continue; vec3 d=uLamp[i].xyz-vP; float q=dot(d,d); li+=uLampF*uLamp[i].w*max(dot(n,d/sqrt(q)),0.)*exp(-q/300.)*1.6; }
+  vec3 c=f*li+glanz*uLicht*sh;
+  c+=pow(1.-max(dot(n,blick),0.),3.)*uAmb*.10*(uMat==1?0.:1.);
+  c=mix(c,f*1.15,clamp(em,0.,1.));
+  vec3 nf=uNebelF+uLicht*.10*pow(max(dot(-blick,uSonne),0.),6.);
+  o=vec4(mix(c,nf,neb),1.);
+}`;
+const FS_TIEFE = `#version 300 es
+precision mediump float; void main(){}`;
+const VS_HIMMEL = `#version 300 es
+out vec2 v; void main(){ vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.); v=p; gl_Position=vec4(p,.99999,1.); }`;
+const FS_HIMMEL = `#version 300 es
+precision highp float; in vec2 v; out vec4 o; uniform vec3 uR,uU,uF,uOben,uUnten,uSonne,uLicht; uniform float uNacht,uSturm;
+float h(float n){ return fract(sin(n)*43758.5453); }
+float n1(float x){ float i=floor(x),f=fract(x); return mix(h(i),h(i+1.),f); }
+float grat(float a,float k){ return n1(a*4.+k)*.55+n1(a*11.+k*2.)*.28+n1(a*29.+k*3.)*.12+n1(a*71.+k)*.05; }
+void main(){ vec3 d=normalize(uF+uR*v.x+uU*v.y); float e=d.y; vec3 c=mix(uUnten,uOben,pow(clamp(e*1.5+.06,0.,1.),.62));
+  float s=max(dot(d,uSonne),0.); c+=uLicht*(pow(s,900.)*2.+pow(s,40.)*.28+pow(s,6.)*.14)*(1.-uSturm*.7);
+  if(uNacht>.5){ vec3 q=floor(d*170.); float st=h(dot(q,vec3(12.9,78.2,37.7))); c+=step(.9965,st)*smoothstep(.02,.25,e)*(.4+.6*h(st*91.)); }
+  float a=atan(d.x,d.z)+3.2;
+  for(int i=0;i<3;i++){ float k=float(i); float y=.155-.065*k-(1.-grat(a,k*7.+1.))*.20+.02; float t=e-y;
+    if(t<0.){ float sn=smoothstep(-.10,-.0,t+.05*n1(a*90.+e*160.)-.025); float seite=n1(a*46.+e*30.+k*9.);
+      vec3 b=mix(uUnten*.50+uOben*.18,mix(uUnten,vec3(1.),.35*(1.-uNacht))*(.78+.26*seite),sn*.85); c=mix(b,uUnten,.66-.17*k+uSturm*.2); } }
+  c=mix(c,uUnten,smoothstep(.03,-.09,e)); o=vec4(c,1.); }`;
+const VS_PUNKT = `#version 300 es
+layout(location=0) in vec4 aP; layout(location=1) in vec4 aF; uniform mat4 uVP; uniform float uHoehe; out vec4 f;
+void main(){ gl_Position=uVP*vec4(aP.xyz,1.); gl_PointSize=clamp(aP.w*uHoehe/max(gl_Position.w,.3),1.,90.); f=aF; }`;
+const FS_PUNKT = `#version 300 es
+precision mediump float; in vec4 f; out vec4 o; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=f.a*smoothstep(1.,.2,d); if(a<.01) discard; o=vec4(f.rgb,a); }`;
+
+class Szene {
+  constructor(leinwand) {
+    this.c = leinwand;
+    const gl = this.gl = leinwand.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
+    if (!gl) throw new Error('WebGL2 fehlt');
+    this.pN = this.programm(VS(false), FS); this.pI = this.programm(VS(true), FS);
+    this.tN = this.programm(VS(false), FS_TIEFE); this.tI = this.programm(VS(true), FS_TIEFE);
+    this.pH = this.programm(VS_HIMMEL, FS_HIMMEL); this.pP = this.programm(VS_PUNKT, FS_PUNKT);
+    this.leerVAO = gl.createVertexArray(); this.geo = {};
+    for (const k in GEO) { const f = GEO[k]().feld(), b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, f, gl.STATIC_DRAW); this.geo[k] = { b, n: f.length / 12 }; }
+    for (const k of ['rohr', 'kugel', 'brett']) this.geo[k].vao = this.vao(this.geo[k].b);
+    // Schattenkarte
+    this.shTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.shTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, 2048, 2048, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+    for (const [p, w] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, p, w);
+    this.shFB = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.shFB); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shTex, 0); gl.drawBuffers([gl.NONE]); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    // Partikel
+    this.pMax = 900; this.pFeld = new Float32Array((this.pMax + 1400) * 8); this.pBuf = gl.createBuffer(); this.pVAO = gl.createVertexArray(); gl.bindVertexArray(this.pVAO); gl.bindBuffer(gl.ARRAY_BUFFER, this.pBuf); gl.bufferData(gl.ARRAY_BUFFER, this.pFeld.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 32, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 16);
+    this.teilchen = []; this.flocken = Array.from({ length: 1400 }, () => [Math.random() * 60, Math.random() * 40, Math.random() * 60, .5 + Math.random()]);
+    // Spur
+    this.spurBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.spurBuf); gl.bufferData(gl.ARRAY_BUFFER, 260 * 6 * 12 * 4, gl.DYNAMIC_DRAW); this.spurVAO = this.vao(this.spurBuf);
+    this.aufloesung = 1; this.t = 0; this.reset();
+  }
+  reset() { this.spur = []; this.teilchen.length = 0; this.kam = null; this.pose = null; this.nick = 0; this.roll = 0; this.beben = 0; this.brettDreh = 0; }
+  programm(v, f) {
+    const gl = this.gl, p = gl.createProgram();
+    for (const [t, q] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const s = gl.createShader(t); gl.shaderSource(s, q); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); }
+    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i).name.replace('[0]', ''); u[a] = gl.getUniformLocation(p, a); }
+    return { p, u };
+  }
+  vao(buf, idx) {
+    const gl = this.gl, v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    [[0, 3, 0], [1, 3, 12], [2, 4, 24], [3, 2, 40]].forEach(([l, n, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 48, o); });
+    if (idx) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx); gl.bindVertexArray(null); return v;
+  }
+
+  /* ---------- Level in Grafikdaten verwandeln ---------- */
+  lade(st) {
+    const gl = this.gl; this.st = st; this.reset();
+    if (this.alt) for (const b of this.alt) b.vao ? gl.deleteVertexArray(b.vao) : gl.deleteBuffer(b);
+    this.alt = [];
+    this.baueGelaende(st); this.baueFestes(st); this.baueInstanzen(st);
+  }
+  puffer(art, d) { const gl = this.gl, b = gl.createBuffer(); gl.bindBuffer(art, b); gl.bufferData(art, d, gl.STATIC_DRAW); this.alt.push(b); return b; }
+  baueGelaende(st) {
+    const gl = this.gl, R = [];
+    for (let s = -58; s < st.ende - 4; s += 2.5) R.push(s);
+    const extra = []; for (const g of st.schluchten) extra.push(g.s0, g.s0 + .02, g.s1 - .02, g.s1); for (const t of st.tunnel) extra.push(t.s0, t.s0 + .02, t.s1 - .02, t.s1);
+    let zeilen = R.filter(s => !extra.some(e => Math.abs(e - s) < .4)).concat(extra).sort((a, b) => a - b);
+    const innen = 12, aussen = [.9, 1.8, 3, 4.6, 7, 10, 15, 22, 32, 46, 64, 78], K = [];
+    for (let i = aussen.length - 1; i >= 0; i--) K.push([-1, aussen[i]]);
+    for (let i = 0; i <= innen; i++) K.push([i / innen * 2 - 1, 0]);
+    for (const a of aussen) K.push([1, a]);
+    const nK = K.length, D = new Float32Array(zeilen.length * nK * 12), I = []; this.zeilen = zeilen; this.zeileIdx = [];
+    const p = [0, 0, 0]; let o = 0;
+    for (const s of zeilen) {
+      const w = st.w(s), yaw = st.yaw(s), sy = Math.sin(yaw), cy = Math.cos(yaw), tief = !!st.schluchtBei(s);
+      for (const [k, a] of K) {
+        const x = k * w + Math.sign(k) * a, y = st.gelaende(s, x); st.welt(s, x, y, p);
+        let gs = (st.gelaende(s + .6, x) - st.gelaende(s - .6, x)) / 1.2, gx = (st.gelaende(s, x + .4) - st.gelaende(s, x - .4)) / .8;
+        if (Math.abs(gs) > 3) gs = -.25; if (Math.abs(gx) > 4) gx = 4 * Math.sign(gx);
+        // Normale: Anstieg in Fahrtrichtung und nach rechts
+        const nx = -(gs * sy + gx * -cy), nz = -(gs * cy + gx * sy), l = Math.hypot(nx, 1, nz);
+        const b = tief ? 0 : 1;
+        D.set([p[0], p[1], p[2], nx / l, 1 / l, nz / l, .955, .97, .99, b ? Math.min(6, Math.abs(x) / w) : 9, x, s], o); o += 12;
+      }
+    }
+    for (let z = 0; z < zeilen.length - 1; z++) {
+      this.zeileIdx.push(I.length);
+      const s = zeilen[z], t = st.tunnel.some(t => Math.abs(t.s0 - s) < .001 || Math.abs(t.s1 - .02 - s) < .001);
+      for (let k = 0; k < nK - 1; k++) {
+        if (t && Math.abs(K[k][1]) <= 10 && Math.abs(K[k + 1][1]) <= 10) continue; // Öffnung für das Portal
+        const a = z * nK + k, b = a + nK; I.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    }
+    this.zeileIdx.push(I.length);
+    this.gVAO = this.vao(this.puffer(gl.ARRAY_BUFFER, D), this.puffer(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(I))); this.alt.push({ vao: this.gVAO });
+  }
+  baueFestes(st) {
+    const teile = [], neu = (s, fn) => { const b = new Bau(); fn(b); teile.push({ s, d: b.d }); };
+    const W = (s, x, y) => st.welt(s, x, y);
+    const auf = (s, x, h) => W(s, x, st.H(s) + st.profil(s, x) + h);
+    const farben = [[.20, .55, .85], [.12, .68, .52], [.95, .55, .10], [.86, .16, .20]];
+    for (const R of st.rampen) neu(R.s0, b => {
+      const n = 10, m = R.voll ? 10 : 4, f = farben[R.art], sn = [.90, .95, 1];
+      const P = (i, j) => { const t = i / n, x = R.x - R.hw + j / m * 2 * R.hw; return auf(R.s0 + t * R.L, x, R.h * rampenProfil(t) + .04); };
+      for (let i = 0; i < n; i++) { for (let j = 0; j < m; j++) b.vier(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), i === n - 1 ? f : (i % 3 === 2 && (j === 0 || j === m - 1)) ? V.mix(f, sn, .3) : sn, i === n - 1 ? .35 : 0);
+        for (const j of [0, m]) { const x = R.x - R.hw + j / m * 2 * R.hw, u = k => auf(R.s0 + k / n * R.L, x, -.6); b.vier(P(i, j), P(i + 1, j), u(i + 1), u(i), f); } }
+      for (let j = 0; j < m; j++) { const u = k => auf(R.s0 + R.L, R.x - R.hw + k / m * 2 * R.hw, R.voll ? -6 : -.6); b.vier(P(n, j), P(n, j + 1), u(j + 1), u(j), V.mul(f, .7)); }
+    });
+    for (const o of st.booster) for (let k = 0; k < 3; k++) neu(o.s - 2.2 + k * 1.6, b => {
+      const s = o.s - 2.2 + k * 1.6, h = .06, f = [1, .48, .06];
+      b.vier(auf(s, o.x - 1, h), auf(s + 1.1, o.x, h), auf(s + 1.8, o.x, h), auf(s + .7, o.x - 1, h), f, 1); b.vier(auf(s, o.x + 1, h), auf(s + .7, o.x + 1, h), auf(s + 1.8, o.x, h), auf(s + 1.1, o.x, h), f, 1);
+    });
+    for (const e of st.eis) neu(e.s - e.rs, b => {
+      const n = 20, P = (i, r) => { const a = i / n * TAU, q = r * (1 + .08 * Math.sin(a * 5 + e.s)); return auf(e.s + Math.cos(a) * e.rs * q, e.x + Math.sin(a) * e.rx * q, .07); };
+      for (let i = 0; i < n; i++) { b.drei(auf(e.s, e.x, .07), P(i, .55), P(i + 1, .55), [.42, .74, .92], .15); b.vier(P(i, .55), P(i, 1), P(i + 1, 1), P(i + 1, .55), [.56, .82, .95], .1); }
+    });
+    for (const h of st.hindernisse) if (h.typ === 'balken') neu(h.s, b => {
+      const n = 9, m = 8, r = .3, P = (i, j) => { const x = -h.rx + i / m * 2 * h.rx, a = j / n * TAU; return auf(h.s + Math.cos(a) * r, x, .32 + Math.sin(a) * r); };
+      for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) b.vier(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), i % 2 ? [.95, .42, .08] : [.94, .94, .96], .12);
+    });
+    for (const t of st.tunnel) {
+      for (const [s, z] of [[t.s0, -1], [t.s1, 1]]) neu(s, b => {
+        const Y = st.H(s) + TR, A = []; for (let i = 0; i < 36; i++) A.push(i / 36 * TAU);
+        for (const [x, y] of [[16, 9], [-16, 9], [16, -9], [-16, -9]]) A.push((Math.atan2(y, x) + TAU) % TAU); A.sort((p, q) => p - q); A.push(A[0] + TAU);
+        const wand = a => { const c = Math.cos(a), q = Math.sin(a), k = Math.min(16 / Math.max(1e-4, Math.abs(c)), 9 / Math.max(1e-4, Math.abs(q))); return W(s, c * k, Y + q * k); };
+        const kreis = (a, r, d) => W(s + z * (d || 0), Math.cos(a) * r, Y + Math.sin(a) * r);
+        for (let i = 0; i < A.length - 1; i++) { const a = A[i], c = A[i + 1]; if (c - a < 1e-5) continue;
+          b.vier(kreis(a, TR), wand(a), wand(c), kreis(c, TR), V.mul([.42, .46, .54], .85 + .3 * ((i * 7) % 5) / 5));
+          b.vier(kreis(a, TR - .02, .3), kreis(a, TR + .55, .3), kreis(c, TR + .55, .3), kreis(c, TR - .02, .3), z < 0 ? [1, .50, .08] : [.25, .85, 1], .95); b.vier(kreis(a, TR + .55, .3), kreis(a, TR + .55), kreis(c, TR + .55), kreis(c, TR + .55, .3), [.3, .3, .35]); }
+      });
+      const n = 32, dl = 4;
+      for (let s = t.s0; s < t.s1 - .1; s += dl) neu(s, b => {
+        const e = Math.min(t.s1, s + dl), P = (q, i, r) => W(q, Math.sin(i / n * TAU) * r, st.H(q) + TR - Math.cos(i / n * TAU) * r);
+        for (let i = 0; i < n; i++) { const f = i % 8 < 1 || i % 8 > 6 ? [.40, .66, .92] : [.50, .74, .96], A = P(s, i, TR), B = P(e, i, TR), C = P(e, i + 1, TR), D = P(s, i + 1, TR), k = [0, 1, 0], u = i / n * TAU, v = (i + 1) / n * TAU, S = s - t.s0, E = e - t.s0;
+          b.ecke(A, k, f, 2, u, S); b.ecke(B, k, f, 2, u, E); b.ecke(C, k, f, 2, v, E); b.ecke(A, k, f, 2, u, S); b.ecke(C, k, f, 2, v, E); b.ecke(D, k, f, 2, v, S); }
+        const r = (s - t.s0) / 16; if (Math.abs(r - Math.round(r)) < .01 && r > .5) for (let i = 0; i < n; i++) b.vier(P(s, i, TR - .05), P(s + .5, i, TR - .05), P(s + .5, i + 1, TR - .05), P(s, i + 1, TR - .05), [.75, .97, 1], 1);
+      });
+    }
+    for (const [s, f] of [[4, [.10, .42, .85]], [st.ziel, [.88, .14, .14]]]) neu(s, b => {
+      const w = st.w(s) - 2, y = st.H(s), P = (x, h, d) => W(s + d, x, y + h);
+      const kasten = (x0, x1, h0, h1, d, c, em) => { const p = (i, j, k) => P(i ? x1 : x0, j ? h1 : h0, k ? d : -d); for (const q of [[[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]], [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]], [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]], [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]]]) b.vier(...q.map(r => p(...r)), c, em || 0); };
+      kasten(-w - .8, -w, -1, 9, .5, f); kasten(w, w + .8, -1, 9, .5, f); kasten(-w, w, 6.6, 9, .35, f);
+      const n = 24; for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) { const a = -w + i / n * 2 * w, c = a + 2 * w / n; kasten(a, c, 7.2 + j * .6, 7.8 + j * .6, .4, [.97, .97, .98], .2); }
+    });
+    teile.sort((a, b) => a.s - b.s); let n = 0; for (const t of teile) n += t.d.length;
+    const D = new Float32Array(n); let o = 0; this.festS = []; for (const t of teile) { this.festS.push([t.s, o / 12]); D.set(t.d, o); o += t.d.length; }
+    this.festS.push([1e9, o / 12]); this.fVAO = this.vao(this.puffer(this.gl.ARRAY_BUFFER, D)); this.alt.push({ vao: this.fVAO });
+  }
+  baueInstanzen(st) {
+    const L = {}, r = zufall(99), w = [0, 0, 0];
+    const rein = (typ, s, x, y, dreh, gr, f, q) => { st.welt(s, x, y, w); (L[typ] = L[typ] || []).push({ s, d: [w[0], w[1], w[2], dreh, gr, f[0], f[1], f[2]], q }); };
+    const boden = (s, x) => st.H(s) + st.profil(s, x);
+    const gruen = [[1, 1, 1], [.95, .95, .85], [.9, 1.05, 1.1], [.8, .9, 1.1], [.95, .9, 1]][st.nr];
+    const tint = () => V.mul(gruen, .88 + r() * .24);
+    for (const h of st.hindernisse) if (h.typ !== 'balken') rein(h.typ, h.s, h.x, boden(h.s, h.x) - .03, h.typ === 'stamm' || h.typ === 'fahrzeug' || h.typ === 'schneemann' ? st.yaw(h.s) : h.dreh, h.gr, h.typ === 'baum' ? tint() : [1, 1, 1], h);
+    for (const d of st.deko) rein(d.typ, d.s, d.x, d.y, d.dreh, d.gr * (d.typ === 'stein' ? 1.3 : 1.15), d.typ === 'baum' ? tint() : [1, 1, 1]);
+    for (const k of st.kristalle) if (k.tunnel) rein('kristall', k.s, Math.sin(k.phi) * (TR - 1), st.H(k.s) + TR - Math.cos(k.phi) * (TR - 1), 0, 1, [1, 1, 1], k); else rein('kristall', k.s, k.x, boden(k.s, k.x) + k.h, 0, 1, k.luft ? [6, .75, .15] : [1, 1, 1], k);
+    const pf = { blau: [.12, .42, .92], rot: [.92, .16, .14], schwarz: [.12, .12, .14] }[st.L.farbe];
+    for (let s = 0; s < st.ziel; s += 22) if (!st.schluchtBei(s) && !st.schluchtBei(s + 1) && !st.tunnel.some(t => s > t.s0 - 38 && s < t.s1 + 38)) for (const q of [-1, 1]) { const x = q * (st.w(s) + .5 - st.tab(st.tF, s)); rein('pfosten', s, x, boden(s, x) - .1, 0, 1, q > 0 ? [1, .5, .08] : pf); }
+    for (const g of st.schluchten) for (const s of [g.s0 - 42, g.s0 - 30, g.s0 - 18]) for (const q of [-1, 1]) { const x = q * (st.w(s) - .5); rein('pfosten', s, x, boden(s, x), 0, 1.5, [1, .85, .05]); }
+    this.lampen = [];
+    if (st.L.himmel.nacht) { let q = 1; for (let s = 10; s < st.ziel + 40; s += 27) { if (st.schluchtBei(s) || st.schluchtBei(s + 1) || st.schluchtBei(s - 1) || st.tunnel.some(t => s > t.s0 - 5 && s < t.s1 + 5)) continue; q = -q; const x = q * (st.w(s) + .8), y = boden(s, x); rein('lampe', s, x, y, st.yaw(s) + q * Math.PI / 2, 1, [1, 1, 1]); const p = st.welt(s, x * .8, y + 8.4); this.lampen.push({ s, p }); } }
+    for (let i = 0; i < 90; i++) { const q = r() < .5 ? -1 : 1, s = st.ziel - 6 + r() * 34, x = q * (st.w(s) + .5 + r() * 5); rein('mensch', s, x, boden(s, x), r() * TAU, .9 + r() * .25, [[.95, .3, .2], [.2, .5, .95], [1, .8, .15], [.2, .75, .5], [.85, .35, .75], [.95, .95, .95]][Math.floor(r() * 6)]); }
+    this.inst = {};
+    for (const t in L) {
+      const l = L[t].sort((a, b) => a.s - b.s), D = new Float32Array(l.length * 8), S = new Float32Array(l.length); l.forEach((o, i) => { D.set(o.d, i * 8); S[i] = o.s; if (o.q) o.q.inst = [t, i]; });
+      const vao = this.vao(this.geo[t].b), buf = this.puffer(this.gl.ARRAY_BUFFER, D); this.alt.push({ vao }); this.inst[t] = { vao, buf, S, n: this.geo[t].n };
+      const gl = this.gl; gl.bindVertexArray(vao); gl.enableVertexAttribArray(4); gl.enableVertexAttribArray(5); gl.vertexAttribDivisor(4, 1); gl.vertexAttribDivisor(5, 1); gl.bindVertexArray(null);
+    }
+  }
+  verstecke(o) { if (!o.inst) return; const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.inst[o.inst[0]].buf); gl.bufferSubData(gl.ARRAY_BUFFER, (o.inst[1] * 8 + 4) * 4, new Float32Array([0])); }
+
+  /* ---------- Partikel ---------- */
+  staub(p, n, v, streu, gr, f, leben) { for (let i = 0; i < n; i++) { if (this.teilchen.length >= this.pMax) this.teilchen.shift(); const z = () => (Math.random() - .5) * streu; this.teilchen.push({ p: [p[0] + z() * .1, p[1] + z() * .05, p[2] + z() * .1], v: [v[0] + z(), v[1] + Math.random() * streu * .6, v[2] + z()], g: gr * (.6 + Math.random() * .8), f, l: leben * (.6 + Math.random() * .6), a: 0 }); } }
+
+  /* ---------- Fahrerfigur ---------- */
+  fahrerMatrix(f, dt) {
+    const st = this.st, k = r => 1 - Math.exp(-dt * r), luft = f.modus === 'luft' || f.modus === 'sturz';
+    const zN = luft ? -f.L.gefaelle * .6 : f.modus === 'tunnel' ? -st.neigung(f.s) : f.steig(f.s, f.x), zR = luft || f.modus === 'tunnel' ? 0 : Math.atan(f.quer(f.s, f.x));
+    this.nick = lerp(this.nick, zN, k(luft ? 3 : 16)); this.roll = lerp(this.roll, zR, k(10));
+    const yaw = st.yaw(f.s), vor = [Math.sin(yaw), 0, Math.cos(yaw)], re = [-Math.cos(yaw), 0, Math.sin(yaw)];
+    const w = f.modus === 'tunnel' ? f.phi : f.rollRest + this.roll, quer = f.modus === 'tunnel' ? f.u : f.vx;
+    let auf = V.add(V.mul(re, -Math.sin(w)), [0, Math.cos(w), 0]); const seit = V.add(V.mul(re, Math.cos(w)), [0, Math.sin(w), 0]);
+    const F = V.norm(V.add(V.add(vor, [0, this.nick, 0]), V.mul(seit, luft ? 0 : clamp(quer / Math.max(8, f.v), -.7, .7))));
+    const li = V.norm(V.cross(auf, F)); auf = V.cross(F, li);
+    const pos = st.welt(f.s, f.x, f.y + (f.modus === 'tunnel' ? 0 : .03));
+    this.brettDreh = lerp(this.brettDreh, f.brems ? 1.25 : 0, k(9));
+    const piv = luft ? .75 : 0;
+    let m = M.mul(M.basis(li, auf, F, pos), M.verschieb(0, piv, 0));
+    m = M.mul(m, M.mul(M.rx(f.flip), M.ry(-f.spin + (f.switch ? Math.PI : 0) - this.brettDreh)));
+    m = M.mul(m, M.verschieb(0, -piv, 0));
+    // Kantenlage im Brettsystem, beim Bremsen zur Bergseite
+    return M.mul(m, M.rz((f.switch ? -1 : 1) * f.lage * .55 * (1 - this.brettDreh / 1.4) - this.brettDreh * .25));
+  }
+  fahrerPose(f, dt) {
+    const h = f.hocke, sturz = f.modus === 'sturz', luft = f.modus === 'luft', T = this.t, hy = lerp(.92, .50, h), hx = .10 + .16 * h;
+    const nk = .15 + .42 * h, sx = hx - Math.sin(nk) * .52, sy = hy + Math.cos(nk) * .52, sz = .05;
+    let vH = [sx - .22, sy - .38, .50], hH = [sx - .05, sy - .32, -.52];
+    if (h > .6 && !luft) { vH = [sx - .30, sy - .34, .22]; hH = [sx + .12, sy - .22, -.42]; }
+    if (luft) { vH = [sx - .1, sy + .02, .74]; hH = [sx + .02, sy + .05, -.74]; }
+    if (f.modus === 'tunnel') { vH = [sx - .2, sy - .1, .62]; hH = [sx, sy - .05, -.62]; }
+    let sch = 0;
+    if (f.grab === 'nose') { vH = [-.02, .12, .70]; hH = [sx + .25, sy + .35, -.55]; sch = .16; }
+    if (f.grab === 'tail') { hH = [-.02, .12, -.70]; vH = [sx + .15, sy + .38, .55]; sch = -.16; }
+    if (f.grab === 'indy') { hH = [-.17, .08, -.02]; vH = [sx + .2, sy + .40, .55]; sch = -.06; }
+    if (sturz) { vH = [sx - .3 + Math.sin(T * 17) * .2, sy + .4, .6]; hH = [sx + .3, sy + .3 + Math.cos(T * 15) * .2, -.6]; }
+    if (f.modus === 'ziel' && f.zielT > 1.2) { vH = [sx, sy + .62, .35]; hH = [sx, sy + .62 + Math.sin(T * 12) * .05, -.35]; }
+    const Z = [hx, hy, 0, sx, sy, sz + sch, ...vH, ...hH, sx - .06, sy + .27, sz + sch + .02];
+    if (!this.pose) this.pose = Z.slice(); const k = 1 - Math.exp(-dt * 16); for (let i = 0; i < Z.length; i++) this.pose[i] = lerp(this.pose[i], Z[i], k);
+    return this.pose;
+  }
+  teile(P, MM) {
+    const o = [], pt = i => [P[i], P[i + 1], P[i + 2]], hu = pt(0), br = pt(3), vH = pt(6), hH = pt(9), ko = pt(12);
+    const glied = (a, b, r, c, r2) => { const d = V.sub(b, a), l = V.len(d), y = V.mul(d, 1 / l), x = V.norm(V.cross(Math.abs(y[2]) > .9 ? [1, 0, 0] : [0, 0, 1], y)), z = V.cross(x, y); o.push(['rohr', M.mul(MM, M.basis(V.mul(x, r), d, V.mul(z, r2 || r), a)), c]); };
+    const ball = (p, r, c, ry, rz) => o.push(['kugel', M.mul(MM, M.basis([r, 0, 0], [0, ry || r, 0], [0, 0, rz || r], p)), c]);
+    const jacke = [.96, .34, .08], hose = [.09, .20, .27], dunkel = [.07, .08, .10], hand = [.10, .55, .60];
+    o.push(['brett', MM, [1, 1, 1]]);
+    for (const q of [1, -1]) {
+      const fu = [0, .05, q * .27], kn = [.0, .13, q * .27], hf = [hu[0], hu[1], hu[2] + q * .10], knie = [Math.min(-.12, hu[0] - .34), (hu[1] + .14) * .52 + .05, q * .29];
+      ball([-.03, .09, q * .27], .15, dunkel, .075, .085); glied(fu, [kn[0], .24, kn[2]], .078, dunkel); glied([0, .2, q * .27], knie, .088, hose); ball(knie, .092, hose); glied(knie, hf, .10, hose); ball(hf, .13, hose);
+      const sch = [br[0], br[1], br[2] + q * .19], ha = q > 0 ? vH : hH, mi = V.mix(sch, ha, .5), el = [mi[0] + .08, mi[1] - .07, mi[2] + q * .05];
+      ball(sch, .105, jacke); glied(sch, el, .072, jacke); ball(el, .072, jacke); glied(el, ha, .062, jacke); ball(ha, .075, hand);
+    }
+    glied([hu[0], hu[1] - .04, hu[2]], br, .15, jacke, .20); ball(V.mix(hu, br, .62), .185, jacke, .22, .235); ball(hu, .155, hose, .13, .19); glied(V.mix(hu, br, .30), V.mix(hu, br, .38), .165, [.98, .82, .12], .222);
+    glied(br, ko, .07, dunkel); ball(ko, .15, [.95, .96, .98], .165); ball([ko[0] - .075, ko[1] - .01, ko[2] + .05], .095, [.05, .30, .38], .055, .10); ball([ko[0] - .06, ko[1] - .085, ko[2] + .03], .085, [.86, .66, .53], .06);
+    return o;
+  }
+
+  /* ---------- Kamera ---------- */
+  kamera(f, dt, opt) {
+    const st = this.st, k = r => 1 - Math.exp(-dt * r);
+    let z;
+    if (opt && opt.menue) z = { d: 9, h: 2.6, x: -2.6 }; else z = { d: 6.6 + f.v * .035, h: 2.7, x: 0 };
+    if (f.modus === 'ziel') z = { d: lerp(7.5, 5.5, smooth(f.zielT / 3)), h: 2, x: smooth(f.zielT / 3) * 3.5 };
+    const K = this.kam = this.kam || { x: f.x, y: f.y, roll: 0, d: z.d, h: z.h, sx: 0 };
+    const tief = f.modus === 'sturz' && (f.ueberSchlucht || st.schluchtBei(f.s));
+    const imT = f.modus === 'tunnel' || f.tunnelFall;
+    K.d = lerp(K.d, z.d, k(3)); K.h = lerp(K.h, z.h, k(3)); K.sx = lerp(K.sx, z.x, k(3));
+    // Höhe relativ zur Piste glätten, damit das Gefälle nicht nachhinkt
+    const hr = f.y - st.H(f.s); if (!tief) K.y = lerp(K.yr === undefined ? hr : K.yr, hr, k(imT ? 14 : 6)); K.yr = K.y; K.x = lerp(K.x, f.x, k(imT ? 14 : 7));
+    let d = (f.modus === 'tunnel' ? f.phi : f.rollRest) - K.roll; d = Math.atan2(Math.sin(d), Math.cos(d)); K.roll += d * k(4.5); // rollt verzögert mit, so sieht man den Looping
+    const cs = f.s - K.d, t = st.tunnelBei(cs), cr = Math.cos(K.roll), sr = Math.sin(K.roll);
+    let cx = K.x * .92 + K.sx, cy = st.H(cs) + K.y + K.h;
+    if (imT) { const h = lerp(K.h, 2.5, .8); cx = K.x - sr * h; cy = st.H(cs) + K.y + cr * h; }
+    if (t) { const yy = cy - st.H(cs) - TR, l = Math.hypot(cx, yy), m = TR - .9; if (l > m) { cx *= m / l; cy = st.H(cs) + TR + yy * m / l; } }
+    else { if (!st.schluchtBei(cs)) cy = Math.max(cy, st.G(cs, cx) + 1.1); const m = st.w(cs) + lerp(4, -.6, st.tab(st.tF, cs)); cx = clamp(cx, -m, m); const n = st.tunnelBei(cs + 7); if (n && !t) { const g = st.H(cs) + TR * 2 - 1.2; cy = Math.min(cy, g); } }
+    this.beben = Math.max(0, this.beben - dt * 2.2); const b = this.beben * .28;
+    const auge = st.welt(cs, cx, cy); auge[0] += (Math.random() - .5) * b; auge[1] += (Math.random() - .5) * b;
+    const zs = f.s + 7, ziel = st.welt(zs, imT ? K.x * .8 - sr * .7 : lerp(K.x, f.x, .5) * .96, st.H(zs) + K.y + (imT ? cr * .7 : 1.1));
+    const yaw = st.yaw(f.s), auf = [Math.cos(yaw) * sr, cr, -Math.sin(yaw) * sr];
+    K.fov = lerp(K.fov || 1.05, 1.0 + clamp((f.v - 14) / 26, 0, 1) * .30 + (f.schub > 0 ? .1 : 0), k(3));
+    this.drin = lerp(this.drin || 0, st.tunnelBei(f.s) ? 1 : 0, k(6)); this.kamDrin = !!t;
+    return { auge, ziel, auf, fov: K.fov, cs };
+  }
+
+  zeichne(f, dt, opt) {
+    const gl = this.gl, st = this.st, c = this.c, hi = st.L.himmel; this.t += dt;
+    const dpr = Math.min(root.devicePixelRatio || 1, 2) * this.aufloesung, B = Math.max(2, Math.round(c.clientWidth * dpr)), H = Math.max(2, Math.round(c.clientHeight * dpr)); if (c.width !== B || c.height !== H) { c.width = B; c.height = H; }
+    const MM = this.fahrerMatrix(f, dt), P = this.fahrerPose(f, dt), figur = this.teile(P, MM), blinkt = f.schutz > 0 && f.schutz < 1.95 && Math.floor(this.t * 14) % 2;
+    const kam = this.kamera(f, dt, opt), VP = M.mul(M.persp(kam.fov, B / H, .15, 1100), M.blick(kam.auge, kam.ziel, kam.auf));
+    const so = V.norm(hi.sonne), mitte = st.welt(f.s + 32, 0, st.H(f.s + 32)), SR = 58;
+    // Schattenmitte einrasten lassen, sonst flimmern die Kanten
+    const sq = V.norm(V.cross([0, 1, 0], so)), sh = V.cross(so, sq), ra = SR * 2 / 2048, m1 = V.dot(mitte, sq), m2 = V.dot(mitte, sh), mm = V.add(mitte, V.add(V.mul(sq, Math.round(m1 / ra) * ra - m1), V.mul(sh, Math.round(m2 / ra) * ra - m2)));
+    const SM = M.mul(M.ortho(SR, 1, 260), M.blick(V.add(mm, V.mul(so, 130)), mm, [0, 1, 0]));
+    const von = kam.cs - 14, bis = f.s + Math.min(620, 2.05 / hi.nebel + 60);
+    gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.depthMask(true);
+    if (this.drin < .98) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.shFB); gl.viewport(0, 0, 2048, 2048); gl.clear(gl.DEPTH_BUFFER_BIT);
+      this.koerper(this.tN, this.tI, SM, f.s - 30, f.s + 95, figur, blinkt, true);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    gl.viewport(0, 0, B, H); gl.clear(gl.DEPTH_BUFFER_BIT);
+    const lamp = new Float32Array(32); if (this.lampen.length) this.lampen.filter(l => l.s > f.s - 28).slice(0, 8).forEach((l, i) => { lamp.set([l.p[0], l.p[1], l.p[2], clamp((f.s + 175 - l.s) / 45, 0, 1)], i * 4); });
+    for (const p of [this.pN, this.pI]) {
+      gl.useProgram(p.p); const u = p.u;
+      gl.uniform3fv(u.uAuge, kam.auge); gl.uniform3fv(u.uSonne, so); gl.uniform3fv(u.uLicht, hi.licht); gl.uniform3fv(u.uAmb, hi.ambient); gl.uniform3fv(u.uNebelF, hi.unten); gl.uniform1f(u.uNebel, hi.nebel); gl.uniform1f(u.uSonneAn, 1);
+      gl.uniformMatrix4fv(u.uSM, false, SM); gl.uniform1i(u.uSh, 0); gl.uniform4fv(u.uLamp, lamp); gl.uniform3f(u.uLampF, 1.0, .88, .66);
+    }
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.shTex);
+    this.koerper(this.pN, this.pI, VP, von, bis, figur, blinkt, false);
+    // Himmel zuletzt, nur wo nichts steht
+    gl.useProgram(this.pH.p); gl.depthFunc(gl.LEQUAL); gl.bindVertexArray(this.leerVAO);
+    const F = V.norm(V.sub(kam.ziel, kam.auge)), R = V.norm(V.cross(F, kam.auf)), U = V.cross(R, F), tf = Math.tan(kam.fov / 2), h = this.pH.u;
+    gl.uniform3fv(h.uF, F); gl.uniform3fv(h.uR, V.mul(R, tf * B / H)); gl.uniform3fv(h.uU, V.mul(U, tf)); gl.uniform3fv(h.uOben, hi.oben); gl.uniform3fv(h.uUnten, hi.unten); gl.uniform3fv(h.uSonne, so); gl.uniform3fv(h.uLicht, hi.licht); gl.uniform1f(h.uNacht, hi.nacht); gl.uniform1f(h.uSturm, hi.schnee > .9 ? 1 : 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.zeichneSpur(f, VP, dt); this.zeichnePartikel(f, VP, kam, dt, H);
+  }
+  koerper(pN, pI, VP, von, bis, figur, blinkt, tiefe) {
+    const gl = this.gl, Z = this.zeilen, E = M.verschieb(0, 0, 0), such = s => { let a = 0, b = Z.length - 1; while (a < b) { const m = (a + b) >> 1; Z[m] < s ? a = m + 1 : b = m; } return a; };
+    gl.useProgram(pN.p); gl.uniformMatrix4fv(pN.u.uVP, false, VP); gl.uniformMatrix4fv(pN.u.uM, false, E); if (pN.u.uTint) gl.uniform3f(pN.u.uTint, 1, 1, 1);
+    if (pN.u.uMat) gl.uniform1i(pN.u.uMat, 1);
+    const a = this.zeileIdx[Math.max(0, such(von) - 1)], b = this.zeileIdx[such(bis)];
+    gl.bindVertexArray(this.gVAO); gl.drawElements(gl.TRIANGLES, b - a, gl.UNSIGNED_INT, a * 4);
+    if (pN.u.uMat) gl.uniform1i(pN.u.uMat, 0);
+    let i = 0, j; while (this.festS[i][0] < von - 24) i++; j = i; while (this.festS[j][0] < bis) j++;
+    gl.bindVertexArray(this.fVAO); gl.drawArrays(gl.TRIANGLES, this.festS[i][1], this.festS[j][1] - this.festS[i][1]);
+    if (!blinkt) for (const [g, m, c] of figur) { gl.uniformMatrix4fv(pN.u.uM, false, m); if (pN.u.uTint) gl.uniform3fv(pN.u.uTint, c); gl.bindVertexArray(this.geo[g].vao); gl.drawArrays(gl.TRIANGLES, 0, this.geo[g].n); }
+    gl.useProgram(pI.p); gl.uniformMatrix4fv(pI.u.uVP, false, VP); if (pI.u.uMat) gl.uniform1i(pI.u.uMat, 0);
+    for (const t in this.inst) {
+      const I = this.inst[t]; if (tiefe && t === 'kristall') continue;
+      const lo = s => { let a = 0, b = I.S.length; while (a < b) { const m = (a + b) >> 1; I.S[m] < s ? a = m + 1 : b = m; } return a; }, p = lo(von), q = lo(t === 'kristall' ? Math.min(bis, von + 260) : bis); if (q <= p) continue;
+      gl.uniform1f(pI.u.uDreh, t === 'kristall' ? this.t * 2.6 + .001 : 0);
+      gl.bindVertexArray(I.vao); gl.bindBuffer(gl.ARRAY_BUFFER, I.buf); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 32, p * 32); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, p * 32 + 16);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, I.n, q - p);
+    }
+  }
+  zeichneSpur(f, VP, dt) {
+    const gl = this.gl, st = this.st, S = this.spur, l = S[S.length - 1], an = f.modus === 'boden' || f.modus === 'ziel';
+    if (!l || Math.abs(f.s - l.s) > .8) {
+      const b = .13 + Math.abs(f.lage) * .1 + this.brettDreh * .45, p = q => { const x = f.x + q * b; return st.welt(f.s, x, st.G(f.s, x) + .045); };
+      if (f.v > .5) S.push({ s: f.s, an, a: an ? p(-1) : null, b: an ? p(1) : null }); if (S.length > 250) S.shift();
+    }
+    const D = [], c = [.80, .87, .95]; for (let i = 1; i < S.length; i++) { const a = S[i - 1], b = S[i]; if (a.an && b.an && b.s - a.s < 4) for (const q of [a.a, b.a, b.b, a.a, b.b, a.b]) D.push(q[0], q[1], q[2], 0, 1, 0, c[0], c[1], c[2], 0, 0, 0); }
+    if (!D.length) return;
+    gl.useProgram(this.pN.p); gl.uniform1i(this.pN.u.uMat, 3); gl.uniformMatrix4fv(this.pN.u.uVP, false, VP); gl.uniformMatrix4fv(this.pN.u.uM, false, M.verschieb(0, 0, 0)); gl.uniform3f(this.pN.u.uTint, 1, 1, 1);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.spurBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(D)); gl.bindVertexArray(this.spurVAO);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.depthMask(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -2); gl.drawArrays(gl.TRIANGLES, 0, D.length / 12); gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+  zeichnePartikel(f, VP, kam, dt, H) {
+    const gl = this.gl, st = this.st, hi = st.L.himmel, hell = V.mix(hi.ambient, [1, 1, 1], hi.nacht ? .25 : .75);
+    const yaw = st.yaw(f.s), vor = [Math.sin(yaw), 0, Math.cos(yaw)], re = [-Math.cos(yaw), 0, Math.sin(yaw)];
+    if ((f.modus === 'boden' || f.modus === 'ziel' || f.modus === 'tunnel') && f.v > 4 && dt > 0) {
+      const st2 = Math.abs(f.lage) + (f.brems ? 1.6 : 0) + .08, n = Math.min(14, st2 * f.v * dt * 22 + Math.random()) | 0, p = st.welt(f.s - .4, f.x, f.y + .08);
+      this.staub(p, n, V.add(V.add(V.mul(vor, f.v * .55), V.mul(re, f.lage * 4.5)), [0, 1.2 + st2 * 1.3 - f.v * .12, 0]), 2.4, .20, hell, .55);
+    }
+    const D = this.pFeld; let n = 0;
+    this.teilchen = this.teilchen.filter(t => (t.a += dt) < t.l);
+    for (const t of this.teilchen) { t.v[1] -= 7 * dt; for (let i = 0; i < 3; i++) { t.v[i] *= 1 - 1.3 * dt; t.p[i] += t.v[i] * dt; } const q = t.a / t.l; D.set([t.p[0], t.p[1], t.p[2], t.g * (1 + q * 2.2), t.f[0], t.f[1], t.f[2], .55 * (1 - q)], n * 8); n++; }
+    if (hi.schnee && !this.kamDrin) {
+      const anz = Math.floor(1400 * hi.schnee), sturm = hi.schnee > .9, mod = (a, m) => ((a % m) + m) % m, A = kam.auge;
+      for (let i = 0; i < anz; i++) { const w = this.flocken[i], x = mod(w[0] + this.t * (sturm ? 14 : 1.2) * w[3] - A[0], 60) - 30, y = mod(w[1] - this.t * (sturm ? 5 : 2) * w[3] - A[1], 40) - 20, z = mod(w[2] + Math.sin(this.t + i) * .8 - A[2], 60) - 30, d = Math.hypot(x, y, z); if (d < 1.6 || d > 29) continue; D.set([A[0] + x, A[1] + y, A[2] + z, (sturm ? .13 : .07) * w[3], hell[0], hell[1], hell[2], .75 * (1 - d / 30)], n * 8); n++; }
+    }
+    if (!n) return;
+    gl.useProgram(this.pP.p); gl.uniformMatrix4fv(this.pP.u.uVP, false, VP); gl.uniform1f(this.pP.u.uHoehe, H * .9); gl.bindVertexArray(this.pVAO); gl.bindBuffer(gl.ARRAY_BUFFER, this.pBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, D.subarray(0, n * 8));
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.drawArrays(gl.POINTS, 0, n); gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+}
+root.Szene = Szene;
+})(window);
+</script>
+<script>
+/* Alle Klänge werden live erzeugt, es braucht keine Audiodateien. */
+(function (root) {
+'use strict';
+const { clamp } = root.SB;
+class Ton {
+  constructor() { this.an = localStorage.getItem('sb-ton') !== '0'; this.musikAn = localStorage.getItem('sb-musik') !== '0'; this.ctx = null; }
+  start() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return;
+    const c = this.ctx = new AC(); this.haupt = c.createGain(); this.haupt.gain.value = this.an ? .8 : 0;
+    const k = c.createDynamicsCompressor(); this.haupt.connect(k); k.connect(c.destination);
+    const b = this.rausch = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const kette = (typ, f, q) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; const fi = c.createBiquadFilter(); fi.type = typ; fi.frequency.value = f; fi.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(fi); fi.connect(g); g.connect(this.haupt); s.start(); return { fi, g }; };
+    this.wind = kette('bandpass', 500, .6); this.kante = kette('highpass', 2600, .4);
+    this.musik = c.createGain(); this.musik.gain.value = 0; this.musik.connect(this.haupt); this.takt = 0; this.naechste = 0;
+  }
+  schalte() { this.an = !this.an; localStorage.setItem('sb-ton', this.an ? '1' : '0'); if (this.ctx) this.haupt.gain.setTargetAtTime(this.an ? .8 : 0, this.ctx.currentTime, .05); }
+  schalteMusik() { this.musikAn = !this.musikAn; localStorage.setItem('sb-musik', this.musikAn ? '1' : '0'); }
+  bild(f, aktiv, nr) {
+    if (!this.ctx) return; const t = this.ctx.currentTime, v = aktiv ? clamp(f.v / 38, 0, 1) : 0, z = (p, w) => p.setTargetAtTime(w, t, .08);
+    const boden = f.modus === 'boden' || f.modus === 'tunnel' || f.modus === 'ziel';
+    z(this.wind.g.gain, v * v * (boden ? .22 : .34)); z(this.wind.fi.frequency, 280 + v * 900 + (f.modus === 'tunnel' ? -150 : 0));
+    z(this.kante.g.gain, boden ? v * (.025 + Math.abs(f.lage) * .13 + (f.brems ? .22 : 0)) : 0); z(this.kante.fi.frequency, f.eisig ? 4800 : 2400);
+    z(this.musik.gain, aktiv && this.musikAn ? .30 : 0);
+    if (aktiv) this.spiele(nr); else this.naechste = 0;
+  }
+  note(f, t, d, typ, g, ziel, cut) { const c = this.ctx, o = c.createOscillator(), a = c.createGain(), l = c.createBiquadFilter(); o.type = typ; o.frequency.value = f; l.type = 'lowpass'; l.frequency.value = cut || 9000; a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + .008); a.gain.exponentialRampToValueAtTime(.0008, t + d); o.connect(l); l.connect(a); a.connect(ziel || this.haupt); o.start(t); o.stop(t + d + .03); return o; }
+  stoss(t, d, f, g, ziel, typ) { const c = this.ctx, s = c.createBufferSource(), l = c.createBiquadFilter(), a = c.createGain(); s.buffer = this.rausch; l.type = typ || 'lowpass'; l.frequency.value = f; a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.0008, t + d); s.connect(l); l.connect(a); a.connect(ziel || this.haupt); s.start(t, Math.random()); s.stop(t + d + .02); }
+  spiele(nr) { // kleiner Schrittsequenzer
+    const c = this.ctx, bpm = 112 + nr * 6, dt = 60 / bpm / 4; if (this.naechste < c.currentTime) this.naechste = c.currentTime + .05;
+    const grund = [57, 55, 52, 50, 48][nr], akk = [[0, 3, 7, 10], [-4, 0, 3, 7], [3, 7, 10, 14], [-2, 2, 5, 9]], hz = m => 440 * Math.pow(2, (m - 69) / 12);
+    while (this.naechste < c.currentTime + .14) {
+      const t = this.naechste, i = this.takt++, s = i % 16, a = akk[Math.floor(i / 32) % 4], teil = Math.floor(i / 128) % 4;
+      if (s % 4 === 0) { const o = this.note(130, t, .22, 'sine', .8, this.musik); o.frequency.exponentialRampToValueAtTime(42, t + .12); }
+      if (s % 8 === 4) this.stoss(t, .16, 1500, .32, this.musik, 'highpass');
+      if (s % 2 === 0 || teil > 1) this.stoss(t, .035, 7000, s % 4 === 2 ? .20 : .08, this.musik, 'highpass');
+      if ([0, 3, 6, 10, 12, 14].includes(s)) this.note(hz(grund - 24 + a[0]), t, .2, 'sawtooth', .34, this.musik, 420);
+      if (teil > 0 && [0, 2, 3, 5, 7, 8, 10, 11, 13, 15].includes(s)) this.note(hz(grund + 12 + a[(i * 3 + (i >> 3)) % 4]), t, .17, 'triangle', .17, this.musik);
+      if (s === 0 && i % 32 === 0) for (const n of a) this.note(hz(grund + n), t, dt * 30, 'sawtooth', .05, this.musik, 900);
+      this.naechste += dt;
+    }
+  }
+  ereignis(e) {
+    if (!this.ctx) return; const t = this.ctx.currentTime, n = (f, d, l, typ, g) => this.note(f, t + d, l, typ || 'triangle', g || .2);
+    switch (e.art) {
+      case 'kristall': this.kr = t - (this.krT || 0) < .8 ? Math.min((this.kr || 0) + 1, 9) : 0; this.krT = t; n(880 * Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16, 19, 21][this.kr] / 12), 0, .22, 'sine', .16); break;
+      case 'trick': [0, 4, 7, 12].forEach((k, i) => n(523 * Math.pow(2, k / 12), i * .05, .3, 'triangle', .16)); break;
+      case 'absprung': if (e.sprung) this.stoss(t, .12, 900, .3); break;
+      case 'landung': this.stoss(t, .22, e.hart ? 420 : 700, e.hart ? .9 : .4); break;
+      case 'sturz': this.stoss(t, .5, 500, 1); n(170, 0, .4, 'sawtooth', .16).frequency.exponentialRampToValueAtTime(48, t + .35); break;
+      case 'schub': n(220, 0, .5, 'sawtooth', .1).frequency.exponentialRampToValueAtTime(880, t + .4); break;
+      case 'schneemann': this.stoss(t, .25, 1200, .6); break;
+      case 'streifen': this.stoss(t, .1, 2500, .25); break;
+      case 'knapp': n(1320, 0, .08, 'square', .04); break;
+      case 'ziel': [0, 4, 7, 12, 16, 19].forEach((k, i) => n(392 * Math.pow(2, k / 12), i * .11, .6, 'triangle', .2)); break;
+    }
+  }
+}
+root.Ton = Ton;
+})(window);
+</script>
+<script>
+/* Ablauf, Eingabe, Anzeige und Menüs. */
+(function () {
+'use strict';
+const { clamp, DT } = SB, $ = id => document.getElementById(id), LV = SPIEL_LEVELS;
+const MEDAILLEN = [[12000, 25000, 50000], [16000, 35000, 70000], [18000, 42000, 85000], [20000, 48000, 95000], [22000, 50000, 100000]], MNAME = ['Bronze', 'Silber', 'Gold'];
+const zahl = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '’'), zeit = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+let best = {}; try { best = JSON.parse(localStorage.getItem('sb-best') || '{}'); } catch (e) { best = {}; }
+let szene; const ton = new Ton();
+let zustand = 'menue', nr = 0, st, f, pilot, rest = 0, letzte = 0, tasten = new Set(), tipp = {}, langsam = 0, zaehler = 0;
+
+function neu(n, demo) {
+  nr = n; st = new Strecke(n); f = new Fahrt(st); f.schritt(); szene.lade(st); pilot = demo ? new Autopilot(f, .7, 1 + Math.floor(Math.random() * 99)) : null; rest = 0; tipp = {}; $('meldungen').textContent = ''; $('tipp').className = '';
+  const G = $('marken'); G.textContent = ''; for (const [l, k] of [[st.tunnel, 't'], [st.schluchten, 'g']]) for (const o of l) { const i = document.createElement('i'); i.className = k; i.style.left = o.s0 / st.ziel * 100 + '%'; if (k === 't') i.style.width = (o.s1 - o.s0) / st.ziel * 100 + '%'; G.append(i); }
+}
+function zeige(z) {
+  zustand = z; document.body.dataset.zustand = z;
+  if (z === 'menue') baueMenue();
+  const k = document.querySelector('.tafel[data-fuer="' + z + '"] .haupt'); if (k) k.focus({ preventScroll: true });
+}
+const medaille = (n, p) => MEDAILLEN[n].reduce((m, g, i) => p >= g ? i : m, -1);
+
+function baueMenue() {
+  const L = $('levels'); L.textContent = '';
+  LV.forEach((l, i) => {
+    const b = document.createElement('button'), r = best[i], m = r ? medaille(i, r.punkte) : -1; b.className = 'level' + (i === nr ? ' gewaehlt' : ''); b.type = 'button';
+    b.innerHTML = `<span class="tafelnr ${l.farbe}">${i + 1}</span><span class="was"><b>${l.name}</b><small>${l.text}</small></span><span class="rekord">${r ? `<b>${zahl(r.punkte)}</b><small>${m >= 0 ? `<i class="med m${m}"></i>${MNAME[m]}` : 'gefahren'}</small>` : '<small>noch offen</small>'}</span>`;
+    b.onclick = () => { if (nr !== i) waehle(i); else starte(i); };
+    b.ondblclick = () => starte(i); L.append(b);
+  });
+  $('startknopf').textContent = LV[nr].name + ' fahren';
+}
+function waehle(i) { nr = i; baueMenue(); $('levels').children[i].focus(); setTimeout(() => { if (zustand === 'menue' && nr === i) neu(i, true); }, 30); }
+function starte(i) { ton.start(); neu(i, false); zeige('fahrt'); tasten.clear(); }
+function menue() { neu(nr, true); zeige('menue'); }
+function pause() { if (zustand === 'fahrt') zeige('pause'); else if (zustand === 'pause') { tasten.clear(); letzte = 0; zeige('fahrt'); } }
+function fertig() {
+  const alt = best[nr], p = f.punkte, m = medaille(nr, p), rekord = !alt || p > alt.punkte;
+  if (rekord) { best[nr] = { punkte: p, zeit: f.t }; try { localStorage.setItem('sb-best', JSON.stringify(best)); } catch (e) { /* ohne Speicher weiterspielen */ } }
+  $('eTitel').textContent = LV[nr].name; $('ePunkte').textContent = zahl(p); $('eMed').innerHTML = m >= 0 ? `<i class="med gross m${m}"></i>${MNAME[m]}` : 'Noch keine Medaille';
+  $('eNaechste').textContent = (rekord && alt ? 'Neuer Rekord. ' : '') + (m < 2 ? `${MNAME[m + 1]} ab ${zahl(MEDAILLEN[nr][m + 1])} Punkten` : 'Mehr Medaille gibt es nicht');
+  const D = [['Zeit', zeit(f.t)], ['Bester Trick', f.bester.name ? `${f.bester.name}, ${zahl(f.bester.punkte)}` : 'keiner'], ['Tricks', f.trickZahl], ['Loopings', f.loopings], ['Kristalle', `${f.kristalle} von ${st.kristalle.length}`], ['Stürze', f.stuerze], ['Höchsttempo', Math.round(f.vMax * 3.6) + ' km/h'], ['Zeitbonus', zahl(f.zeitBonus)]];
+  $('eListe').innerHTML = D.map(d => `<div><dt>${d[0]}</dt><dd>${d[1]}</dd></div>`).join('');
+  $('eWeiter').hidden = nr >= 4; $('eWeiter').className = nr >= 4 ? '' : 'haupt'; $('eNochmals').className = nr >= 4 ? 'haupt' : ''; zeige('ergebnis');
+}
+
+/* ---------- Eingabe, nach Tastenposition damit Y und Z überall passen ---------- */
+const gedrueckt = (...k) => k.some(c => tasten.has(c));
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const buchstabe = e.key.toLowerCase();
+  if (buchstabe === 'm' && !e.repeat) { ton.schalte(); hinweis(ton.an ? 'Ton an' : 'Ton aus'); }
+  if (buchstabe === 'n' && !e.repeat) { ton.schalteMusik(); hinweis(ton.musikAn ? 'Musik an' : 'Musik aus'); }
+  if ((e.code === 'Escape' || buchstabe === 'p') && !e.repeat) { if (zustand === 'ergebnis') menue(); else pause(); return; }
+  if (zustand === 'fahrt') {
+    if (buchstabe === 'r' && !e.repeat) return starte(nr);
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); tasten.add(e.code);
+  } else if (zustand === 'menue' && (e.code === 'ArrowDown' || e.code === 'ArrowUp')) { e.preventDefault(); waehle(clamp(nr + (e.code === 'ArrowDown' ? 1 : -1), 0, 4)); }
+  else if (zustand === 'menue' && /^[1-5]$/.test(e.key)) waehle(+e.key - 1);
+});
+addEventListener('keyup', e => tasten.delete(e.code));
+addEventListener('blur', () => { tasten.clear(); if (zustand === 'fahrt') pause(); });
+function eingabe() {
+  const e = f.eingabe; e.lenk = (gedrueckt('ArrowRight', 'KeyD') ? 1 : 0) - (gedrueckt('ArrowLeft', 'KeyA') ? 1 : 0); e.hoch = gedrueckt('ArrowUp', 'KeyW'); e.runter = gedrueckt('ArrowDown', 'KeyS'); e.sprung = gedrueckt('Space');
+  e.grab = gedrueckt('KeyZ', 'KeyY', 'KeyJ') ? 'nose' : gedrueckt('KeyX', 'KeyK') ? 'tail' : gedrueckt('KeyC', 'KeyL') ? 'indy' : null;
+}
+
+/* ---------- Anzeige ---------- */
+function meldung(titel, klein, art) {
+  const d = document.createElement('div'); d.className = 'meldung ' + (art || ''); const b = document.createElement('b'), s = document.createElement('span'); b.textContent = titel; s.textContent = klein || ''; d.append(b, s);
+  const M = $('meldungen'); M.prepend(d); while (M.children.length > 2) M.lastChild.remove(); setTimeout(() => d.remove(), 2300);
+}
+function hinweis(t) { meldung(t, '', 'klein'); }
+let tippBis = 0; function zeigeTipp(id, html, dauer) { if (tipp[id]) return; tipp[id] = 1; $('tipp').innerHTML = html; $('tipp').className = 'an'; tippBis = f.t + (dauer || 5); }
+function tipps() {
+  if (f.t > tippBis) $('tipp').className = '';
+  if (nr !== 0) return;
+  if (f.t > .6) zeigeTipp('a', '<kbd>←</kbd> <kbd>→</kbd> lenken, <kbd>↑</kbd> schneller, <kbd>↓</kbd> bremsen', 6);
+  const R = st.rampen.find(r => r.s0 > f.s); if (R && R.s0 - f.s < 70) zeigeTipp('b', '<kbd>Leertaste</kbd> halten und an der Schanzenkante loslassen', 5);
+  if (f.modus === 'luft' && f.luftT > .1 && tipp.b && f.luftPrognose > .9) zeigeTipp('c', '<kbd>←</kbd> <kbd>→</kbd> drehen, <kbd>↑</kbd> <kbd>↓</kbd> Salto, <kbd>Y</kbd> <kbd>X</kbd> <kbd>C</kbd> Grab. Vor der Landung loslassen', 7);
+  const T = st.tunnel.find(t => t.s0 > f.s); if (T && T.s0 - f.s < 90) zeigeTipp('d', 'Im Tunnel <kbd>←</kbd> oder <kbd>→</kbd> gedrückt halten, mit genug Tempo gibt es einen Looping', 8);
+}
+function ereignisse() {
+  for (const e of f.events) {
+    if (zustand === 'fahrt') ton.ereignis(e);
+    switch (e.art) {
+      case 'trick': if (zustand === 'fahrt') meldung(e.name, `+${zahl(e.punkte)}${e.sauber ? ', sauber' : ''}`, e.punkte > 2500 ? 'gross' : ''); break;
+      case 'sturz': szene.beben = 1; szene.staub(st.welt(f.s, f.x, f.y + .5), 60, [0, 3, 0], 9, .35, [1, 1, 1], 1.1); if (zustand === 'fahrt') meldung(e.grund, 'Serie verloren', 'schlecht'); break;
+      case 'landung': szene.staub(st.welt(f.s, f.x, f.y + .1), e.hart ? 40 : 14, [0, 2, 0], 6, .3, [1, 1, 1], .7); if (e.hart) szene.beben = Math.max(szene.beben, .35); break;
+      case 'kristall': szene.verstecke(e.k); break;
+      case 'schneemann': szene.verstecke(e.h); szene.staub(st.welt(e.h.s, e.h.x, f.y + 1), 70, [0, 4, 0], 10, .4, [1, 1, 1], 1.2); if (zustand === 'fahrt') meldung('Schneemann', '+50', 'klein'); break;
+      case 'knapp': if (zustand === 'fahrt') meldung('Knapp vorbei', '+40', 'klein'); break;
+      case 'hinweis': if (zustand === 'fahrt') meldung(e.text, '', 'schlecht'); break;
+    }
+  }
+  f.events.length = 0;
+}
+let alt = {}; const setze = (id, v) => { if (alt[id] !== v) { alt[id] = v; $(id).textContent = v; } };
+function anzeige() {
+  setze('punkte', zahl(f.punkte)); setze('serie', f.serie ? `Serie ${f.serie}, ×${f.faktor().toFixed(1)}` : 'Serie 0'); setze('tempo', Math.round(f.v * 3.6)); setze('uhr', zeit(f.t));
+  $('laeufer').style.left = clamp(f.s / st.ziel, 0, 1) * 100 + '%'; $('ladung').style.transform = `scaleX(${f.modus === 'boden' ? f.ladung : 0})`; $('ladungBox').style.opacity = f.ladung > 0 && f.modus === 'boden' ? 1 : 0;
+  // Laufender Trick in der Luft
+  let t = ''; if (f.modus === 'luft' && !f.tunnelFall) { const g = Math.round(Math.abs(f.spin) * 180 / Math.PI / 90) * 90, s = Math.abs(f.flip) / (Math.PI * 2), a = []; if (s > .3) a.push((s > 1.6 ? Math.round(s) + 'x ' : '') + (f.flip > 0 ? 'Frontflip' : 'Backflip')); if (g >= 90) a.push(g + '°'); if (f.grab) a.push({ nose: 'Nose Grab', tail: 'Tail Grab', indy: 'Indy Grab' }[f.grab]); t = a.join(' + '); } setze('live', t);
+  const T = st.tunnel.find(t => f.s > t.s0 - 130 && f.s < t.s1), L = $('looptempo'); L.className = T ? 'an' : ''; if (T) { const ok = f.v >= LV[nr].loopTempo; L.classList.toggle('ok', ok); setze('looptempo', ok ? 'Looping-Tempo erreicht' : `Looping ab ${Math.ceil(LV[nr].loopTempo * 3.6)} km/h`); }
+}
+
+/* ---------- Hauptschleife ---------- */
+function bild(jetzt) {
+  requestAnimationFrame(bild); let dt = letzte ? (jetzt - letzte) / 1000 : 0; letzte = jetzt;
+  if (dt > 0 && dt < .2 && zustand === 'fahrt') { langsam = langsam * .97 + dt * .03; if (++zaehler > 150 && langsam > .024 && szene.aufloesung > .5) { szene.aufloesung -= .15; zaehler = 0; } } // Auflösung senken, wenn der Rechner nicht nachkommt
+  dt = Math.min(dt, .05); schrittweise(dt);
+}
+function schrittweise(dt) {
+  const laeuft = zustand === 'fahrt' || zustand === 'menue' || zustand === 'ergebnis';
+  if (laeuft) { rest += dt; while (rest >= DT) { if (pilot) pilot.denke(); else if (zustand === 'fahrt') eingabe(); if (!f.fertig) f.schritt(); rest -= DT; } ereignisse(); }
+  szene.zeichne(f, laeuft ? dt : 0, { menue: zustand === 'menue' });
+  ton.bild(f, zustand === 'fahrt', nr);
+  if (zustand === 'fahrt') { anzeige(); tipps(); if (f.fertig) fertig(); }
+  if (zustand === 'menue' && f.fertig) neu(nr, true);
+}
+addEventListener('DOMContentLoaded', () => {
+  try { szene = new Szene($('bild')); } catch (e) { document.body.dataset.zustand = 'fehler'; $('fehlertext').textContent = 'Dieses Spiel braucht WebGL2. Bitte in einem aktuellen Safari, Chrome oder Firefox öffnen. (' + e.message + ')'; return; }
+  $('startknopf').onclick = () => starte(nr); $('pWeiter').onclick = pause; $('pNeu').onclick = () => starte(nr); $('pMenue').onclick = menue;
+  $('eNochmals').onclick = () => starte(nr); $('eWeiter').onclick = () => starte(nr + 1); $('eMenue').onclick = menue;
+  neu(0, true); zeige('menue'); requestAnimationFrame(bild);
+  window.SPIEL = { get f() { return f; }, get st() { return st; }, szene, starte, neu, zeige, schrittweise, get zustand() { return zustand; }, autopilot(k) { pilot = new Autopilot(f, k, 3); } }; // Zugang für Tests
+});
+})();
+</script>
+</body>
+</html>
