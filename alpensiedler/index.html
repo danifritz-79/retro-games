@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alpensiedler</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100vh;height:100dvh;overflow:hidden;background:radial-gradient(circle at 40% 30%,#24415c,#0c1622 75%);color:#f4efe4;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;grid-template:"board side" minmax(0,1fr) "bar side" auto/minmax(0,1fr) 300px}
+#wrap{grid-area:board;position:relative;min-height:0}#board{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+#hint{position:absolute;left:12px;top:10px;max-width:300px;background:#0b1420e0;border-radius:10px;padding:8px 14px;font-weight:700}#hint:empty{display:none}
+#dice{position:absolute;right:14px;top:10px;display:flex;gap:8px}.die{width:52px;height:52px;background:#fdf8ea;border-radius:11px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:7px;box-shadow:0 4px 12px #0008}.die i{width:9px;height:9px;border-radius:50%;place-self:center}.die i.on{background:#22180e}
+#cancel{position:absolute;left:12px;bottom:10px}
+#side{grid-area:side;display:flex;flex-direction:column;gap:8px;padding:12px;min-height:0;background:#0b1420aa;border-left:1px solid #ffffff1c}
+.pl{display:grid;grid-template-columns:1fr auto;padding:8px 12px;border-radius:11px;background:#ffffff0d;border-left:6px solid var(--c)}.pl.on{background:#ffffff24;box-shadow:0 0 0 1px var(--c)}.pl b{font-size:16px;color:var(--c);filter:brightness(1.25)}.pl em{font:800 24px/1 system-ui;text-align:right}.pl small{font-size:12px;opacity:.5}.pl span{grid-column:1/3;font-size:12px;opacity:.85}.pl i{color:#ffd76a;font-style:normal;font-weight:700}
+#log{flex:1;overflow:auto;font-size:12.5px;min-height:40px;border-top:1px solid #ffffff1c;padding-top:6px}#log div{padding:2px 0}
+#bar{grid-area:bar;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 18px;padding:10px;background:#0b1420cc;border-top:1px solid #ffffff1c}
+#hand{display:flex;gap:6px}.res{width:58px;background:#f7ead0;color:#33210f;border-radius:9px;display:flex;flex-direction:column;align-items:center;padding:4px 0;font-size:11px;box-shadow:0 3px 8px #0007}.res b{font-size:19px;line-height:1}.res.zero{opacity:.4}.ic{width:30px;height:30px}
+#acts,#cards{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+button{font:700 13px system-ui;background:#2a4560;color:#fff;border:2px solid #ffffff22;border-radius:9px;padding:8px 12px;cursor:pointer}button:hover:not(:disabled){background:#38607f}button:disabled{opacity:.35;cursor:default}
+button small{display:block;font-weight:400;font-size:10.5px;opacity:.8}button.main,#roll:not(:disabled){background:#c9741a}button.sel{border-color:#ffd76a;background:#4a6e8c}
+#cards button{background:#5b3f86}
+.mark{fill:#fff7;stroke:#ffd21f;stroke-width:5;cursor:pointer;animation:pulse 1.1s infinite alternate}.mark:hover,.mark:focus{fill:#ffd21f;outline:none}.mark.road{stroke:#fff;stroke-width:13;stroke-linecap:round;opacity:.75}.mark.road:hover{stroke:#ffd21f;opacity:1}
+@keyframes pulse{to{opacity:.45}}
+.flash{animation:flash .5s 4 alternate}@keyframes flash{to{filter:drop-shadow(0 0 14px #ffd21f) brightness(1.3)}}
+#start,#modal{position:fixed;inset:0;display:flex;background:#06101cb8;overflow:auto;padding:14px;z-index:5}#start[hidden],#modal[hidden],#cancel[hidden]{display:none}
+.box{margin:auto;background:#13263a;border:1px solid #ffffff2a;border-radius:18px;padding:22px 26px;max-width:540px;box-shadow:0 30px 80px #000a}
+.box h1{margin:0;font-size:42px;letter-spacing:-.02em}.box h3{margin:0 0 6px}.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;justify-content:center}.msg{color:#ffd76a;min-height:20px;text-align:center}
+table{border-collapse:collapse;margin:6px auto}td{padding:2px 10px}a{color:#a9d6ff}
+@media (max-width:860px){body{height:auto;min-height:100dvh;overflow:auto;grid-template:"board" 100vw "bar" auto "side" auto/100%}#log{max-height:160px}#hint{font-size:12px;max-width:190px}.die{width:40px;height:40px;padding:5px}.die i{width:7px;height:7px}.res{width:52px}}
+</style>
+</head>
+<body>
+<div id="wrap"><svg id="board" viewBox="-490 -480 980 960" role="img" aria-label="Spielbrett"></svg><div id="hint" aria-live="polite"></div><div id="dice"></div><button id="cancel" hidden>Abbrechen (Esc)</button></div>
+<div id="side"><div id="players"></div><div id="log"></div><button id="new">Neue Partie</button></div>
+<div id="bar"><div id="hand"></div>
+ <div id="acts"><button id="roll" disabled>Würfeln</button>
+  <button id="bRoad" disabled>Weg<small>1 Holz, 1 Stein</small></button>
+  <button id="bVillage" disabled>Weiler · 1 P.<small>Holz, Stein, Käse, Korn</small></button>
+  <button id="bCity" disabled>Dorf · 2 P.<small>2 Korn, 3 Eisen</small></button>
+  <button id="bCard" disabled>Bergkarte<small>Käse, Korn, Eisen</small></button>
+  <button id="bTrade" disabled>Handeln</button><button id="end" disabled>Zug beenden</button></div>
+ <div id="cards"></div></div>
+<div id="modal" hidden></div>
+<div id="start"><div class="box">
+ <a href="../index.html">&#9664; Alle Games</a>
+ <h1>Alpensiedler</h1>
+ <p>Besiedle ein Walliser Tal. Sammle Holz, Stein, Käse, Korn und Eisen, baue Wege, Weiler und Dörfer. Wer zuerst <b>10 Punkte</b> hat, gewinnt.</p>
+ <ul>
+  <li>Die Würfelzahl bringt Ertrag an allen angrenzenden Feldern. Ein Weiler erhält 1, ein Dorf 2.</li>
+  <li>Bei einer <b>7</b> geht die Lawine nieder: Wer mehr als 7 Karten hat, verliert die Hälfte.</li>
+  <li>Der längste Weg ab 5 Abschnitten (Passstrasse) und die meisten Bergführer ab 3 (Bergwacht) geben je 2 Punkte.</li>
+  <li>Zwischen zwei Siedlungen müssen mindestens zwei Wegstücke liegen. Am Ufer tauschst du günstiger.</li>
+ </ul>
+ <div class="row">Gegner: <button data-opp="1">1</button><button data-opp="2">2</button><button data-opp="3" class="sel">3</button></div>
+ <div class="row">Stärke: <button data-level="easy">gemütlich</button><button data-level="normal" class="sel">clever</button></div>
+ <div class="row"><button id="go" class="main">Partie starten</button></div>
+</div></div>
+<script>/* Alpensiedler: Regeln und Computergegner (ohne Oberfläche) */
+const RES=['Holz','Stein','Käse','Korn','Eisen'];
+const COST={road:[1,1,0,0,0],village:[1,1,1,1,0],city:[0,0,0,2,3],card:[0,0,1,1,1]};
+const CARDS={guide:['Bergführer','Versetze die Lawine und nimm einem Nachbarn eine Karte.'],roads:['Wegebau','Baue zwei Wege gratis.'],harvest:['Gute Ernte','Nimm zwei beliebige Rohstoffe.'],monopoly:['Marktmacht','Alle geben dir ihren Vorrat einer Sorte.'],point:['Gipfelkreuz','Ein Siegpunkt, bleibt geheim.']};
+const WIN=10;
+const shuffle=(a,rnd)=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const pips=n=>n?6-Math.abs(7-n):0;
+
+function newGame(names,rnd=Math.random){
+ const G={rnd,tiles:[],verts:[],edges:[],players:[],cur:0,turn:0,avalanche:0,winner:null,longest:null,army:null,dice:[0,0],log:[]};
+ const coords=[];for(let r=-2;r<=2;r++)for(let q=-2;q<=2;q++)if(Math.abs(q+r)<=2)coords.push([q,r]);
+ const S=100,vkey=new Map(),ekey=new Map();
+ let ok=false;
+ while(!ok){const kinds=shuffle([0,0,0,0,1,1,1,2,2,2,2,3,3,3,3,4,4,4,5],rnd),nums=shuffle([2,3,3,4,4,5,5,6,6,8,8,9,9,10,10,11,11,12],rnd);let n=0;
+  G.tiles=coords.map(([q,r],i)=>({i,q,r,x:S*Math.sqrt(3)*(q+r/2),y:S*1.5*r,res:kinds[i],num:kinds[i]===5?0:nums[n++],verts:[]}));
+  ok=!G.tiles.some(a=>(a.num===6||a.num===8)&&G.tiles.some(b=>b!==a&&(b.num===6||b.num===8)&&Math.hypot(a.x-b.x,a.y-b.y)<S*1.8))}
+ G.avalanche=G.tiles.findIndex(t=>t.res===5);
+ for(const t of G.tiles){const ring=[];for(let k=0;k<6;k++){const a=Math.PI/180*(60*k-90),x=t.x+S*Math.cos(a),y=t.y+S*Math.sin(a),key=Math.round(x)+','+Math.round(y);
+   let v=vkey.get(key);if(v===undefined){v=G.verts.length;vkey.set(key,v);G.verts.push({x,y,tiles:[],adj:[],edges:[],owner:null,level:0,port:null})}
+   G.verts[v].tiles.push(t.i);ring.push(v)}
+  t.verts=ring;
+  for(let k=0;k<6;k++){const a=ring[k],b=ring[(k+1)%6],key=Math.min(a,b)+'-'+Math.max(a,b);let e=ekey.get(key);
+   if(e===undefined){e=G.edges.length;ekey.set(key,e);G.edges.push({a,b,owner:null,n:0});G.verts[a].adj.push(b);G.verts[b].adj.push(a);G.verts[a].edges.push(e);G.verts[b].edges.push(e)}
+   G.edges[e].n++}}
+ /* neun Marktplätze am Ufer: vier 3:1, fünf 2:1 */
+ const coast=G.edges.filter(e=>e.n===1).sort((p,q)=>{const an=e=>Math.atan2(G.verts[e.a].y+G.verts[e.b].y,G.verts[e.a].x+G.verts[e.b].x);return an(p)-an(q)});
+ const kinds=shuffle([-1,-1,-1,-1,0,1,2,3,4],rnd);
+ G.ports=kinds.map((kind,i)=>{const e=coast[Math.round(i*coast.length/9)%coast.length];G.verts[e.a].port=G.verts[e.b].port=kind;return{kind,a:e.a,b:e.b}});
+ G.deck=shuffle([...Array(14).fill('guide'),...Array(2).fill('roads'),...Array(2).fill('harvest'),...Array(2).fill('monopoly'),...Array(5).fill('point')],rnd);
+ G.players=names.map((name,i)=>({i,name,res:[0,0,0,0,0],cards:[],guides:0,roadLen:0,played:false}));
+ return G}
+
+const count=(G,p,lvl)=>G.verts.filter(v=>v.owner===p&&v.level===lvl).length;
+const roads=(G,p)=>G.edges.filter(e=>e.owner===p).length;
+const afford=(G,p,c)=>c.every((n,r)=>G.players[p].res[r]>=n);
+const pay=(G,p,c)=>c.forEach((n,r)=>G.players[p].res[r]-=n);
+const villageFree=(G,v)=>G.verts[v].owner===null&&G.verts[v].adj.every(a=>G.verts[a].owner===null);
+function canVillage(G,p,v,setup){return villageFree(G,v)&&count(G,p,1)<5&&(setup||G.verts[v].edges.some(e=>G.edges[e].owner===p))}
+function canRoad(G,p,e,from){const E=G.edges[e];if(E.owner!==null||roads(G,p)>=15)return false;
+ if(from!==undefined)return E.a===from||E.b===from;
+ return[E.a,E.b].some(v=>{const V=G.verts[v];if(V.owner===p)return true;if(V.owner!==null)return false;return V.edges.some(f=>f!==e&&G.edges[f].owner===p)})}
+const canCity=(G,p,v)=>G.verts[v].owner===p&&G.verts[v].level===1&&count(G,p,2)<4;
+const spots=(G,p,kind,from)=>kind==='road'?G.edges.map((_,i)=>i).filter(e=>canRoad(G,p,e,from)):G.verts.map((_,i)=>i).filter(v=>kind==='city'?canCity(G,p,v):canVillage(G,p,v,false));
+
+function roadLength(G,p){let best=0;const used=new Set();
+ const walk=(v,len)=>{if(len>best)best=len;if(len&&G.verts[v].owner!==null&&G.verts[v].owner!==p)return;
+  for(const e of G.verts[v].edges){const E=G.edges[e];if(E.owner!==p||used.has(e))continue;used.add(e);walk(E.a===v?E.b:E.a,len+1);used.delete(e)}};
+ for(let v=0;v<G.verts.length;v++)walk(v,0);return best}
+function awards(G){
+ for(const P of G.players)P.roadLen=roadLength(G,P.i);
+ const max=Math.max(...G.players.map(P=>P.roadLen)),top=G.players.filter(P=>P.roadLen===max);
+ if(max<5)G.longest=null;else if(G.longest===null||G.players[G.longest].roadLen<max)G.longest=top.length===1?top[0].i:null;
+ for(const P of G.players)if(P.guides>=3&&(G.army===null||P.guides>G.players[G.army].guides))G.army=P.i}
+function points(G,p,hidden=true){let n=0;for(const v of G.verts)if(v.owner===p)n+=v.level;
+ if(G.longest===p)n+=2;if(G.army===p)n+=2;if(hidden)n+=G.players[p].cards.filter(c=>c.type==='point').length;return n}
+function checkWin(G){if(G.winner===null&&points(G,G.cur)>=WIN)G.winner=G.cur;return G.winner!==null}
+
+function placeRoad(G,p,e,free){if(!free)pay(G,p,COST.road);G.edges[e].owner=p;awards(G);checkWin(G)}
+function placeVillage(G,p,v,free){if(!free)pay(G,p,COST.village);Object.assign(G.verts[v],{owner:p,level:1});awards(G);checkWin(G)}
+function placeCity(G,p,v){pay(G,p,COST.city);G.verts[v].level=2;checkWin(G)}
+function buyCard(G,p){if(!G.deck.length||!afford(G,p,COST.card))return null;pay(G,p,COST.card);const c={type:G.deck.pop(),turn:G.turn};G.players[p].cards.push(c);checkWin(G);return c}
+const playable=(G,p,type)=>!G.players[p].played&&G.players[p].cards.some(c=>c.type===type&&c.turn<G.turn);
+function useCard(G,p,type){const P=G.players[p],i=P.cards.findIndex(c=>c.type===type&&c.turn<G.turn);P.cards.splice(i,1);P.played=true;if(type==='guide'){P.guides++;awards(G);checkWin(G)}}
+function ratio(G,p,r){let k=4;for(const v of G.verts)if(v.owner===p&&v.port!==null){if(v.port===-1)k=Math.min(k,3);if(v.port===r)k=2}return k}
+function bankTrade(G,p,give,get){const k=ratio(G,p,give),P=G.players[p];if(give===get||P.res[give]<k)return false;P.res[give]-=k;P.res[get]++;return true}
+function produce(G,sumDice){const got=G.players.map(()=>[0,0,0,0,0]);
+ for(const t of G.tiles)if(t.num===sumDice&&t.i!==G.avalanche)for(const v of t.verts){const V=G.verts[v];if(V.owner!==null)got[V.owner][t.res]+=V.level}
+ got.forEach((g,p)=>g.forEach((n,r)=>G.players[p].res[r]+=n));return got}
+const victims=(G,p,t)=>[...new Set(G.tiles[t].verts.map(v=>G.verts[v].owner).filter(o=>o!==null&&o!==p&&sum(G.players[o].res)>0))];
+function steal(G,p,from){const P=G.players[from],pool=[];P.res.forEach((n,r)=>{for(let i=0;i<n;i++)pool.push(r)});if(!pool.length)return null;const r=pool[Math.floor(G.rnd()*pool.length)];P.res[r]--;G.players[p].res[r]++;return r}
+function monopoly(G,p,r){let n=0;for(const P of G.players)if(P.i!==p){n+=P.res[r];G.players[p].res[r]+=P.res[r];P.res[r]=0}return n}
+
+/* ---------- Computergegner ---------- */
+function vertexScore(G,v,p){const own=new Set();if(p!==undefined)for(const V of G.verts)if(V.owner===p)for(const t of V.tiles)own.add(G.tiles[t].res);
+ let s=0;const seen=new Set();for(const ti of G.verts[v].tiles){const t=G.tiles[ti];if(t.res===5)continue;s+=pips(t.num)*[1.05,1.05,.95,1.1,1][t.res];if(!own.has(t.res)&&!seen.has(t.res))s+=1.4;seen.add(t.res)}
+ if(G.verts[v].port!==null)s+=1;return s}
+/* bester erreichbarer Bauplatz: liefert den ersten Weg dorthin */
+function roadTarget(G,p){const start=new Set();G.verts.forEach((V,v)=>{if(V.owner===p||(V.owner===null&&V.edges.some(e=>G.edges[e].owner===p)))start.add(v)});
+ const q=[...start].map(v=>({v,d:0,first:null})),seen=new Set(start);let best=null;
+ while(q.length){const c=q.shift();if(c.first!==null&&villageFree(G,c.v)){const s=vertexScore(G,c.v,p)/(c.d+.6);if(!best||s>best.s)best={s,e:c.first,d:c.d,v:c.v}}
+  if(c.d>=4)continue;
+  for(const e of G.verts[c.v].edges){const E=G.edges[e];if(E.owner!==null&&E.owner!==p)continue;const w=E.a===c.v?E.b:E.a;if(seen.has(w)||(G.verts[w].owner!==null&&G.verts[w].owner!==p))continue;
+   seen.add(w);q.push({v:w,d:c.d+(E.owner===p?0:1),first:c.first!==null?c.first:(E.owner===null?e:null)})}}
+ return best}
+function aiGoal(G,p){const city=spots(G,p,'city'),vill=spots(G,p,'village'),P=G.players[p];
+ const miss=c=>c.reduce((s,n,r)=>s+Math.max(0,n-P.res[r]),0);
+ const list=[];if(city.length)list.push({kind:'city',c:COST.city,w:miss(COST.city)-.4});
+ if(vill.length)list.push({kind:'village',c:COST.village,w:miss(COST.village)-1});
+ else if(roads(G,p)<15&&count(G,p,1)<5&&roadTarget(G,p))list.push({kind:'road',c:COST.road,w:miss(COST.road)});
+ if(G.deck.length)list.push({kind:'card',c:COST.card,w:miss(COST.card)+1.2});
+ list.sort((a,b)=>a.w-b.w);return list[0]||{kind:'road',c:COST.road}}
+/* Wie dringend braucht jemand eine Sorte? */
+function need(G,p,r,goal){const have=G.players[p].res[r],want=goal.c[r];return have<want?3+(want-have):have>want+2?0:1}
+function aiAccepts(G,p,give,get,n,from){ /* p soll "get" abgeben und n mal "give" erhalten */
+ const P=G.players[p];if(P.res[get]<1||points(G,from,false)>=8)return false;const goal=aiGoal(G,p);
+ const gain=need(G,p,give,goal)*(n>1?1.6:1),loss=need(G,p,get,goal);return gain>loss+.5}
+function aiSetupVillage(G,p,easy){const list=G.verts.map((_,v)=>v).filter(v=>villageFree(G,v)).sort((a,b)=>vertexScore(G,b,p)-vertexScore(G,a,p));return list[easy?Math.floor(G.rnd()*6):0]}
+function aiSetupRoad(G,p,from){let best=null;for(const e of spots(G,p,'road',from)){const E=G.edges[e],w=E.a===from?E.b:E.a;
+  let s=0;for(const x of G.verts[w].adj)if(x!==from&&villageFree(G,x))s=Math.max(s,vertexScore(G,x,p));if(!best||s>best.s)best={e,s}}return best.e}
+function aiRobber(G,p){let best=null;for(const t of G.tiles){if(t.i===G.avalanche)continue;let s=G.rnd()*.5;
+  for(const v of t.verts){const V=G.verts[v];if(V.owner===null)continue;s+=V.owner===p?-30:pips(t.num)*V.level*(1+points(G,V.owner,false)/5)}
+  if(!best||s>best.s)best={s,t:t.i}}return best.t}
+const aiVictim=(G,list)=>list.slice().sort((a,b)=>points(G,b,false)-points(G,a,false)||sum(G.players[b].res)-sum(G.players[a].res))[0];
+function aiDiscard(G,p,n){const P=G.players[p],goal=aiGoal(G,p),out=[0,0,0,0,0];for(let i=0;i<n;i++){let best=-1,s=-1e9;for(let r=0;r<5;r++){const left=P.res[r]-out[r];if(left<=0)continue;const v=left-goal.c[r]*1.5;if(v>s){s=v;best=r}}out[best]++}return out}
+/* eine einzelne Aktion im Zug; null = Zug beenden */
+function aiStep(G,p,easy){const P=G.players[p],goal=aiGoal(G,p),missing=goal.c.map((n,r)=>Math.max(0,n-P.res[r])),miss=sum(missing);
+ if(playable(G,p,'harvest')&&miss>0&&miss<=2){useCard(G,p,'harvest');let left=2;for(let r=0;r<5;r++)while(left&&missing[r]){P.res[r]++;missing[r]--;left--}while(left--)P.res[4]++;return{text:'spielt «Gute Ernte»'}}
+ if(playable(G,p,'monopoly')){let r=0,n=-1;for(let k=0;k<5;k++){const s=G.players.reduce((a,o)=>a+(o.i===p?0:o.res[k]),0)+(missing[k]?1:0);if(s>n){n=s;r=k}}if(n>=4){useCard(G,p,'monopoly');const got=monopoly(G,p,r);return{text:`spielt «Marktmacht» und erhält ${got} ${RES[r]}`}}}
+ if(playable(G,p,'roads')&&roadTarget(G,p)&&roads(G,p)<14){useCard(G,p,'roads');for(let i=0;i<2;i++){const t=roadTarget(G,p),e=t?t.e:spots(G,p,'road')[0];if(e!==undefined&&canRoad(G,p,e))placeRoad(G,p,e,true)}return{text:'spielt «Wegebau» und baut zwei Wege'}}
+ const city=spots(G,p,'city');
+ if(city.length&&afford(G,p,COST.city)){placeCity(G,p,city.sort((a,b)=>vertexScore(G,b)-vertexScore(G,a))[0]);return{text:'baut einen Weiler zum Dorf aus'}}
+ const vill=spots(G,p,'village');
+ if(vill.length&&afford(G,p,COST.village)){placeVillage(G,p,vill.sort((a,b)=>vertexScore(G,b,p)-vertexScore(G,a,p))[0]);return{text:'gründet einen Weiler'}}
+ const t=roadTarget(G,p),rich=P.res[0]>=2&&P.res[1]>=2;
+ if(t&&afford(G,p,COST.road)&&canRoad(G,p,t.e)&&roads(G,p)<15&&(goal.kind==='road'||rich||(!vill.length&&goal.kind!=='city'))){placeRoad(G,p,t.e);return{text:'baut einen Weg'}}
+ if(G.deck.length&&afford(G,p,COST.card)&&(goal.kind==='card'||sum(P.res)>7||G.rnd()<.3)){buyCard(G,p);return{text:'kauft eine Bergkarte'}}
+ if(miss>0&&(!easy||sum(P.res)>7)){for(let get=0;get<5;get++){if(!missing[get])continue;
+   for(let give=0;give<5;give++){const k=ratio(G,p,give);if(give!==get&&P.res[give]-goal.c[give]>=k){bankTrade(G,p,give,get);return{text:`tauscht ${k} ${RES[give]} gegen 1 ${RES[get]}`}}}}}
+ return null}
+/* Angebot an den Menschen: höchstens einmal pro Zug */
+function aiOffer(G,p){const P=G.players[p],goal=aiGoal(G,p);const want=goal.c.findIndex((n,r)=>n>P.res[r]);if(want<0||points(G,p,false)>=8)return null;
+ let give=-1,s=0;for(let r=0;r<5;r++){const spare=P.res[r]-goal.c[r];if(r!==want&&spare>s){s=spare;give=r}}
+ if(give<0||G.players[0].res[want]<1)return null;return{give,want}}
+
+</script>
+<script>const $=q=>document.querySelector(q),NS='http://www.w3.org/2000/svg';
+const COLORS=['#e8283a','#2f7de1','#f29f05','#8b4fd0'],NAMES=['Du','Vreni','Seppi','Lotti'];
+let G=null,easy=false,pick=null,mainDone=null,rollDone=null,busy=true,gameId=0;
+const wait=ms=>new Promise(r=>setTimeout(r,window.__fast?0:ms));
+const esc=s=>s;
+/* ---------- Zeichnen ---------- */
+let seed=1;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+function el(tag,a={},parent){const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(parent)parent.appendChild(e);return e}
+const P=(parent,d,fill,a={})=>el('path',Object.assign({d,fill},a),parent),C=(parent,cx,cy,r,fill,a={})=>el('circle',Object.assign({cx,cy,r,fill},a),parent);
+const hexPath=(t,r)=>'M'+[0,1,2,3,4,5].map(k=>{const a=Math.PI/180*(60*k-90);return(t.x+r*Math.cos(a)).toFixed(1)+' '+(t.y+r*Math.sin(a)).toFixed(1)}).join('L')+'Z';
+/* Orte im Sechseck, ohne die Mitte mit der Zahl */
+function scatter(t,n,min=36,max=80){const out=[];let i=0;while(out.length<n&&i++<900){const a=R()*6.283,d=Math.sqrt(R())*max,x=t.x+Math.cos(a)*d,y=t.y+Math.sin(a)*d;if(Math.hypot(x-t.x,(y-t.y-6)*1.1)>min&&out.every(p=>Math.hypot(p[0]-x,p[1]-y)>9))out.push([x,y])}return out.sort((a,b)=>a[1]-b[1])}
+function fir(g,x,y,s){C(g,x+4*s,y+1,5*s,'#0004');P(g,`M${x-1.3*s} ${y}h${2.6*s}v${-4*s}h${-2.6*s}z`,'#4a321f');
+ for(let k=0;k<3;k++){const w=(9-k*2.2)*s,b=y-(3+k*5)*s;P(g,`M${x-w} ${b}L${x} ${b-10*s}L${x} ${b}Z`,'#2f6b3a');P(g,`M${x} ${b-10*s}L${x+w} ${b}L${x} ${b}Z`,'#1c4a2a')}}
+function cow(g,x,y,f){const s=f?1:-1;el('ellipse',{cx:x+2,cy:y+6,rx:11,ry:3,fill:'#0003'},g);for(const d of[-6,-3,3,6])P(g,`M${x+d} ${y}v7`,'none',{stroke:'#3a2a1f','stroke-width':1.8});
+ el('ellipse',{cx:x,cy:y,rx:9,ry:5.5,fill:'#8a5a36'},g);el('ellipse',{cx:x-2*s,cy:y-1,rx:4,ry:3,fill:'#f1ebe0'},g);C(g,x+9*s,y-3,3.6,'#7a4b2b');C(g,x+11*s,y-2,1.8,'#e9c9b0');P(g,`M${x+8*s} ${y-6}l${-2*s} ${-3}M${x+10*s} ${y-6}l${2*s} ${-3}`,'none',{stroke:'#eee','stroke-width':1.2})}
+function chalet(g,x,y,s){P(g,`M${x-9*s} ${y}h${18*s}v${-9*s}h${-18*s}z`,'#8b5a33');P(g,`M${x-12*s} ${y-8*s}L${x} ${y-18*s}L${x+12*s} ${y-8*s}Z`,'#4a342a');P(g,`M${x-3*s} ${y}v${-6*s}h${6*s}v${6*s}z`,'#2c1c12')}
+function peak(g,x,y,w,h){P(g,`M${x-w} ${y}L${x-w*.25} ${y-h*.7}L${x} ${y-h}L${x+w*.3} ${y-h*.65}L${x+w} ${y}Z`,'#8d8a8c');P(g,`M${x} ${y-h}L${x+w*.3} ${y-h*.65}L${x+w} ${y}L${x+w*.15} ${y}Z`,'#605c63');
+ P(g,`M${x-w*.34} ${y-h*.62}L${x-w*.25} ${y-h*.7}L${x} ${y-h}L${x+w*.3} ${y-h*.65}L${x+w*.38} ${y-h*.56}L${x+w*.16} ${y-h*.62}L${x+w*.02} ${y-h*.5}L${x-w*.14} ${y-h*.64}Z`,'#f6f9fd')}
+const BG=[['#4d8a4c','#2d5d35'],['#b9b3a8','#7f786f'],['#a6cf5c','#6da23c'],['#f4cf5a','#d69b2c'],['#a79a92','#6d625f'],['#eef7fd','#a9cde6']];
+function drawTile(g,t){const clip=el('clipPath',{id:'c'+t.i},g);P(clip,hexPath(t,95),'#000');
+ P(g,hexPath(t,101),'#e6d6ac');P(g,hexPath(t,95),`url(#g${t.res})`);const a=el('g',{'clip-path':`url(#c${t.i})`},g);
+ const x=t.x,y=t.y;
+ for(const [px,py] of scatter(t,45,0,90))C(a,px,py,1+R()*2.5,R()<.5?'#ffffff22':'#00000018');
+ if(t.res===0){for(const [px,py] of scatter(t,34,38,82))fir(a,px,py+8,.8+R()*.45)}
+ if(t.res===1){P(a,`M${x-80} ${y-28}L${x-48} ${y-66}L${x-6} ${y-52}L${x+34} ${y-72}L${x+82} ${y-34}L${x+70} ${y-20}L${x-70} ${y-16}Z`,'#8c857c');for(let k=0;k<5;k++)P(a,`M${x-70+k*5} ${y-24-k*9}H${x+68-k*7}`,'none',{stroke:'#5f5952','stroke-width':1.5,opacity:.6});
+  for(const [px,py] of scatter(t,16,40,76)){const s=5+R()*7;P(a,`M${px-s} ${py}l${s*.4} ${-s}h${s}l${s*.6} ${s*.5}v${s*.5}z`,'#d8d3ca');P(a,`M${px-s} ${py}l${s*2} ${0}v${s*.5}h${-s*2}z`,'#8b847a')}}
+ if(t.res===2){for(const [px,py] of scatter(t,26,34,82))P(a,`M${px-4} ${py}l2 -6l2 6l2 -5l2 5`,'none',{stroke:'#4f8a2c','stroke-width':1.3});chalet(a,x-40,y-32,1.15);const sp=scatter(t,5,42,66);sp.forEach(([px,py],i)=>cow(a,px,py,i%2));for(const [px,py] of scatter(t,14,40,80))C(a,px,py,1.7,R()<.5?'#fff':'#f7e14a')}
+ if(t.res===3){for(let k=-9;k<=9;k++)P(a,`M${x+k*13-30} ${y-100}Q${x+k*13+12} ${y} ${x+k*13-30} ${y+100}`,'none',{stroke:k%2?'#c98d1f':'#fbe08a','stroke-width':5,opacity:.65});
+  for(const [px,py] of scatter(t,13,40,76)){el('ellipse',{cx:px+3,cy:py+2,rx:8,ry:3,fill:'#0003'},a);P(a,`M${px-7} ${py}L${px-2} ${py-10}L${px-8} ${py-17}L${px} ${py-13}L${px+8} ${py-17}L${px+2} ${py-10}L${px+7} ${py}Z`,'#e9b63a',{stroke:'#8a5a10','stroke-width':1});P(a,`M${px-4} ${py-9}h8`,'none',{stroke:'#7a3b12','stroke-width':2})}
+  chalet(a,x+44,y-34,1)}
+ if(t.res===4){peak(a,x-40,y-8,42,66);peak(a,x+36,y-14,46,70);peak(a,x,y-24,34,62);
+  P(a,`M${x-20} ${y+68}v-18a20 20 0 0 1 40 0v18z`,'#25201f',{stroke:'#8b5a33','stroke-width':5});P(a,`M${x-9} ${y+68}l-12 16M${x+9} ${y+68}l12 16`,'none',{stroke:'#4a3a30','stroke-width':3});
+  P(a,`M${x+28} ${y+56}h24l-4 12h-16z`,'#5a5458');for(const d of[34,40,46])C(a,x+d,y+55,4,'#9fb2c4')}
+ if(t.res===5){peak(a,x-34,y-6,38,56);peak(a,x+32,y-4,44,66);for(let k=0;k<7;k++){const px=x-60+R()*100,py=y+20+R()*50;P(a,`M${px} ${py}l${12+R()*14} ${-4}l${-3} ${7}z`,'#6ea8d2')}}
+}
+function drawBoard(){const s=$('#board');s.innerHTML='';seed=G.tiles.reduce((a,t)=>(a*31+t.res*7+t.num)%2147483647,7)||7;
+ const defs=el('defs',{},s);BG.forEach((c,i)=>{const g=el('radialGradient',{id:'g'+i,cx:'40%',cy:'35%',r:'75%'},defs);el('stop',{offset:0,'stop-color':c[0]},g);el('stop',{offset:1,'stop-color':c[1]},g)});
+ const lake=el('radialGradient',{id:'lake'},defs);el('stop',{offset:'55%','stop-color':'#3f9ec4'},lake);el('stop',{offset:1,'stop-color':'#15587f'},lake);
+ P(s,hexPath({x:0,y:0},545).replace('Z','Z'),'url(#lake)',{stroke:'#0d3d5c','stroke-width':6,transform:'rotate(30)'});
+ for(let i=0;i<70;i++){const a=R()*6.283,d=420+R()*60,x=Math.cos(a)*d,y=Math.sin(a)*d*.9;P(s,`M${x-10} ${y}q5 -4 10 0t10 0`,'none',{stroke:'#ffffff55','stroke-width':1.6})}
+ for(const port of G.ports){const a=G.verts[port.a],b=G.verts[port.b],mx=(a.x+b.x)/2,my=(a.y+b.y)/2,l=Math.hypot(mx,my),px=mx+mx/l*52,py=my+my/l*52,g=el('g',{},s);
+  for(const v of[a,b])P(g,`M${v.x} ${v.y}L${px} ${py}`,'none',{stroke:'#8b5a33','stroke-width':8,'stroke-dasharray':'7 3'});
+  C(g,px,py,28,'#f7ead0',{stroke:'#6b4226','stroke-width':3});if(port.kind<0){txt(g,px,py+6,'3:1',19,'#4a2d18')}else{icon(g,port.kind,px,py-7,.8);txt(g,px,py+20,'2:1',14,'#4a2d18')}}
+ for(const t of G.tiles)drawTile(el('g',{},s),t);
+ for(const t of G.tiles){const g=el('g',{id:'t'+t.i},s);if(t.num){C(g,t.x+2,t.y+9,27,'#0005');C(g,t.x,t.y+6,27,'#fbf3dd',{stroke:'#8a6a3a','stroke-width':2});const hot=t.num===6||t.num===8;txt(g,t.x,t.y+12,t.num,hot?29:25,hot?'#c11f26':'#2b2118');for(let k=0;k<pips(t.num);k++)C(g,t.x+(k-(pips(t.num)-1)/2)*6.5,t.y+23,2.4,hot?'#c11f26':'#2b2118')}}
+ el('g',{id:'pieces'},s);el('g',{id:'marks'},s)}
+function txt(g,x,y,s,size,fill){const t=el('text',{x,y,'text-anchor':'middle','font-size':size,'font-weight':800,fill},g);t.textContent=s;return t}
+/* Rohstoffzeichen */
+function icon(g,r,x,y,s=1){const q=el('g',{transform:`translate(${x} ${y}) scale(${s})`},g);
+ if(r===0){P(q,'M-13 -6H9V8H-13Z','#8b5a2b');C(q,9,1,7,'#d9a86a',{stroke:'#8b5a2b','stroke-width':2});C(q,9,1,2.5,'none',{stroke:'#8b5a2b'})}
+ if(r===1){P(q,'M-13 2L-5 -10L9 -8L14 3L9 10H-9Z','#a9a49b',{stroke:'#55504a','stroke-width':2});P(q,'M-5 -10L0 0L14 3M0 0L-9 10','none',{stroke:'#55504a','stroke-width':1.5})}
+ if(r===2){P(q,'M-13 -2L12 -9L13 9H-13Z','#ffd23f',{stroke:'#a8740a','stroke-width':2});C(q,-5,3,2.5,'#d99a12');C(q,5,0,3,'#d99a12')}
+ if(r===3){P(q,'M0 12V-6','none',{stroke:'#8a6a10','stroke-width':2});for(const k of[-8,-2,4])for(const d of[-1,1])el('ellipse',{cx:d*4,cy:k,rx:2.8,ry:5,transform:`rotate(${d*35} ${d*4} ${k})`,fill:'#f0b429',stroke:'#8a5a10'},q);el('ellipse',{cx:0,cy:-12,rx:2.8,ry:5,fill:'#f0b429',stroke:'#8a5a10'},q)}
+ if(r===4){P(q,'M-13 8L-8 -6H8L13 8Z','#9fb2c4',{stroke:'#3d4c5c','stroke-width':2});P(q,'M-8 -6L-5 0H5L8 -6','none',{stroke:'#e8f0f8','stroke-width':1.5})}
+ return q}
+const svgIcon=r=>{const s=el('svg',{viewBox:'-16 -16 32 32',class:'ic'});icon(s,r,0,0);return s.outerHTML};
+function piece(root,v,p){const V=G.verts[v],x=V.x,y=V.y,g=el('g',{transform:`translate(${x} ${y}) scale(1.3) translate(${-x} ${-y})`},root),c=COLORS[p],st={stroke:'#fff','stroke-width':2.5,'stroke-linejoin':'round'};el('ellipse',{cx:x+4,cy:y+11,rx:20,ry:7,fill:'#0006'},g);
+ if(V.level===1){P(g,`M${x-13} ${y+11}V${y-4}L${x} ${y-17}L${x+13} ${y-4}V${y+11}Z`,c,st);P(g,`M${x-4} ${y+11}V${y+2}H${x+4}V${y+11}Z`,'#3b2416')}
+ else{P(g,`M${x-22} ${y+12}V${y-3}L${x-11} ${y-14}L${x} ${y-3}V${y-18}L${x+5} ${y-27}L${x+10} ${y-18}V${y-6}H${x+22}V${y+12}Z`,c,st);for(const d of[-13,11])P(g,`M${x+d} ${y+1}h5v6h-5z`,'#ffe9a0');C(g,x+5,y-16,2.4,'#fff')}}
+function drawPieces(){const g=$('#pieces');g.innerHTML='';
+ G.edges.forEach(e=>{if(e.owner===null)return;const a=G.verts[e.a],b=G.verts[e.b],x1=a.x+(b.x-a.x)*.14,y1=a.y+(b.y-a.y)*.14,x2=a.x+(b.x-a.x)*.86,y2=a.y+(b.y-a.y)*.86;
+  for(const [col,w] of [['#fff',14],[COLORS[e.owner],9]])el('line',{x1,y1,x2,y2,stroke:col,'stroke-width':w,'stroke-linecap':'round'},g)});
+ G.verts.forEach((V,v)=>{if(V.owner!==null)piece(g,v,V.owner)});
+ const t=G.tiles[G.avalanche],a=el('g',{},g),x=t.x+(t.num?36:0),y=t.y-8;el('ellipse',{cx:x+3,cy:y+17,rx:26,ry:8,fill:'#0006'},a);
+ for(const [dx,dy,r] of[[-13,6,13],[11,7,14],[0,-6,16]])C(a,x+dx,y+dy,r,'#f4f9ff',{stroke:'#7fa8c9','stroke-width':2});P(a,`M${x-7} ${y-6}l5 4M${x+8} ${y-6}l-5 4M${x-6} ${y+6}q6 -5 12 0`,'none',{stroke:'#24435c','stroke-width':2.5,'stroke-linecap':'round'})}
+/* Auswahl auf dem Brett */
+function choose(kind,list,cancel){return new Promise(res=>{const m=$('#marks');m.innerHTML='';
+ const done=v=>{pick=null;m.innerHTML='';$('#cancel').hidden=true;res(v)};pick={done,cancel};$('#cancel').hidden=!cancel;
+ for(const i of list){let n;if(kind==='road'){const e=G.edges[i],a=G.verts[e.a],b=G.verts[e.b];n=el('line',{x1:a.x+(b.x-a.x)*.18,y1:a.y+(b.y-a.y)*.18,x2:a.x+(b.x-a.x)*.82,y2:a.y+(b.y-a.y)*.82,class:'mark road'},m)}
+  else if(kind==='tile')n=C(m,G.tiles[i].x,G.tiles[i].y+6,40,'',{class:'mark'});else n=C(m,G.verts[i].x,G.verts[i].y,kind==='city'?24:17,'',{class:'mark'});
+  n.removeAttribute('fill');n.setAttribute('data-i',i);n.setAttribute('tabindex',0);n.onclick=()=>done(i);n.onkeydown=e=>{if(e.key==='Enter')done(i)}}})}
+/* ---------- Anzeige ---------- */
+function log(text,p){const d=document.createElement('div');d.innerHTML=(p===undefined?'':`<b style="color:${COLORS[p]}">${G.players[p].name}</b> `)+text;$('#log').prepend(d);while($('#log').children.length>60)$('#log').lastChild.remove()}
+const hint=t=>$('#hint').textContent=t;
+function cardsHtml(a){return a.map((n,r)=>n?`${n} ${RES[r]}`:'').filter(Boolean).join(', ')||'nichts'}
+function render(){if(!G)return;drawPieces();
+ $('#players').innerHTML=G.players.map(p=>`<div class="pl ${p.i===G.cur?'on':''}" style="--c:${COLORS[p.i]}"><b>${p.name}</b><em>${points(G,p.i,p.i===0||G.winner!==null)}<small>/${WIN}</small></em><span>${sum(p.res)} Karten &middot; ${p.cards.length} Bergkarten<br>Weg ${p.roadLen}${G.longest===p.i?' <i>Passstrasse +2</i>':''} &middot; Führer ${p.guides}${G.army===p.i?' <i>Bergwacht +2</i>':''}</span></div>`).join('');
+ const me=G.players[0];
+ $('#hand').innerHTML=me.res.map((n,r)=>`<div class="res ${n?'':'zero'}">${svgIcon(r)}<b>${n}</b><span>${RES[r]}</span></div>`).join('');
+ const my=G.cur===0&&!busy&&G.winner===null&&!pick,main=my&&mainDone,dis=(id,v)=>$(id).disabled=!v;
+ dis('#roll',my&&rollDone);dis('#bRoad',main&&afford(G,0,COST.road)&&spots(G,0,'road').length);dis('#bVillage',main&&afford(G,0,COST.village)&&spots(G,0,'village').length);
+ dis('#bCity',main&&afford(G,0,COST.city)&&spots(G,0,'city').length);dis('#bCard',main&&afford(G,0,COST.card)&&G.deck.length);dis('#bTrade',main);dis('#end',main);
+ const counts={};for(const c of me.cards)counts[c.type]=(counts[c.type]||0)+1;
+ $('#cards').innerHTML=Object.entries(counts).map(([t,n])=>{const ok=t!=='point'&&my&&(mainDone||(rollDone&&t==='guide'))&&playable(G,0,t);return`<button data-c="${t}" title="${CARDS[t][1]}" ${ok?'':'disabled'}>${CARDS[t][0]}${n>1?' ×'+n:''}</button>`}).join('');
+ for(const b of $('#cards').children)b.onclick=()=>playCard(b.dataset.c);
+ $('#dice').innerHTML=G.dice[0]?G.dice.map(die).join(''):''}
+function die(n){const p={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]}[n];return`<div class="die">${[...Array(9).keys()].map(i=>`<i class="${p.includes(i)?'on':''}"></i>`).join('')}</div>`}
+function modal(html){const m=$('#modal');m.innerHTML=`<div class="box">${html}</div>`;m.hidden=false;return m}
+const closeModal=()=>{$('#modal').hidden=true};
+function askRes(title,n){return new Promise(res=>{const got=[];const show=()=>{modal(`<h3>${title}</h3><p>${got.length} von ${n} gewählt</p><div class="row">${RES.map((x,r)=>`<button data-r="${r}">${svgIcon(r)}<br>${x}</button>`).join('')}</div>`);
+   for(const b of $('#modal').querySelectorAll('button'))b.onclick=()=>{got.push(+b.dataset.r);if(got.length===n){closeModal();res(got)}else show()}};show()})}
+function discardDialog(n){return new Promise(res=>{const out=[0,0,0,0,0],me=G.players[0];const show=()=>{const t=sum(out);modal(`<h3>Lawine: Gib ${n} Karten ab</h3><p>Du hast mehr als 7 Karten. Tippe an, was du abgibst.</p><div class="row">${RES.map((x,r)=>`<button data-r="${r}" ${me.res[r]-out[r]<1||t>=n?'disabled':''}>${svgIcon(r)}<br>${x} ${me.res[r]-out[r]}</button>`).join('')}</div><p>Abgeben: ${cardsHtml(out)}</p><div class="row"><button id="redo">Zurücksetzen</button><button id="ok" class="main" ${t===n?'':'disabled'}>Abgeben</button></div>`);
+   for(const b of $('#modal').querySelectorAll('[data-r]'))b.onclick=()=>{out[+b.dataset.r]++;show()};$('#redo').onclick=()=>{out.fill(0);show()};$('#ok').onclick=()=>{closeModal();res(out)}};show()})}
+function tradeDialog(){let give=0,want=1,n=1,msg='';const me=G.players[0];
+ const show=()=>{const k=ratio(G,0,give);modal(`<h3>Handeln</h3><p>Du gibst</p><div class="row">${RES.map((x,r)=>`<button data-g="${r}" class="${r===give?'sel':''}">${svgIcon(r)}<br>${x} ${me.res[r]}</button>`).join('')}</div>
+  <p>Du bekommst 1</p><div class="row">${RES.map((x,r)=>`<button data-w="${r}" class="${r===want?'sel':''}">${svgIcon(r)}<br>${x}</button>`).join('')}</div>
+  <div class="row"><button id="bank" class="main" ${me.res[give]>=k&&give!==want?'':'disabled'}>Markt: ${k} gegen 1</button></div>
+  <p>Oder den Nachbarn anbieten</p><div class="row">${[1,2,3].map(i=>`<button data-n="${i}" class="${i===n?'sel':''}">${i}</button>`).join('')}<button id="offer" class="main" ${me.res[give]>=n&&give!==want?'':'disabled'}>${n} ${RES[give]} anbieten</button></div>
+  <p class="msg">${msg}</p><div class="row"><button id="close">Schliessen</button></div>`);
+  const q=s=>$('#modal').querySelectorAll(s);
+  q('[data-g]').forEach(b=>b.onclick=()=>{give=+b.dataset.g;msg='';show()});q('[data-w]').forEach(b=>b.onclick=()=>{want=+b.dataset.w;msg='';show()});q('[data-n]').forEach(b=>b.onclick=()=>{n=+b.dataset.n;msg='';show()});
+  $('#bank').onclick=()=>{bankTrade(G,0,give,want);msg=`Getauscht: 1 ${RES[want]} erhalten.`;log(`tauscht ${k} ${RES[give]} gegen 1 ${RES[want]}`,0);render();show()};
+  $('#offer').onclick=()=>{const list=shuffle(G.players.slice(1).map(p=>p.i),G.rnd),p=list.find(i=>aiAccepts(G,i,give,want,n,0));
+   if(p===undefined)msg='Niemand nimmt das Angebot an.';else{me.res[give]-=n;me.res[want]++;G.players[p].res[give]+=n;G.players[p].res[want]--;msg=`${G.players[p].name} nimmt an.`;log(`handelt mit ${G.players[p].name}: ${n} ${RES[give]} gegen 1 ${RES[want]}`,0)}render();show()};
+  $('#close').onclick=()=>{closeModal();render()}};show()}
+/* ---------- Aktionen des Menschen ---------- */
+function after(){render();if(checkWin(G)&&mainDone){const f=mainDone;mainDone=null;f()}}
+async function build(kind){const list=spots(G,0,kind);if(!list.length)return;const p=choose(kind,list,true);render();hint('Wähle einen leuchtenden Platz.');const i=await p;hint('Du bist am Zug.');
+ if(i!==null){if(kind==='road'){placeRoad(G,0,i);log('baut einen Weg',0)}else if(kind==='village'){placeVillage(G,0,i);log('gründet einen Weiler',0)}else{placeCity(G,0,i);log('baut ein Dorf',0)}}after()}
+async function moveAvalanche(p){
+ if(p===0){hint('Wähle das Feld, auf das die Lawine niedergeht.');const pr=choose('tile',G.tiles.map(t=>t.i).filter(i=>i!==G.avalanche));render();G.avalanche=await pr}
+ else{await wait(600);G.avalanche=aiRobber(G,p)}
+ render();const list=victims(G,p,G.avalanche);if(!list.length){log('versetzt die Lawine',p);return}
+ let v=aiVictim(G,list);if(p===0&&list.length>1){v=await new Promise(res=>{modal(`<h3>Wem nimmst du eine Karte?</h3><div class="row">${list.map(i=>`<button data-i="${i}" style="border-color:${COLORS[i]}">${G.players[i].name} (${sum(G.players[i].res)} Karten)</button>`).join('')}</div>`);$('#modal').querySelectorAll('button').forEach(b=>b.onclick=()=>{closeModal();res(+b.dataset.i)})})}
+ const r=steal(G,p,v);log(`versetzt die Lawine und nimmt ${p===0?'1 '+RES[r]:v===0?'dir 1 '+RES[r]:'eine Karte'} ${v===0?'':'von '+G.players[v].name}`,p);render()}
+async function playCard(type){if(busy||G.cur!==0)return;
+ if(type==='guide'){useCard(G,0,'guide');busy=true;await moveAvalanche(0);busy=false;hint(rollDone?'Jetzt würfeln.':'Du bist am Zug.')}
+ else if(type==='harvest'){useCard(G,0,type);for(const r of await askRes('Gute Ernte: Wähle zwei Rohstoffe',2))G.players[0].res[r]++;log('spielt «Gute Ernte»',0)}
+ else if(type==='monopoly'){useCard(G,0,type);const [r]=await askRes('Marktmacht: Welche Sorte?',1),n=monopoly(G,0,r);log(`spielt «Marktmacht» und erhält ${n} ${RES[r]}`,0)}
+ else if(type==='roads'){useCard(G,0,type);for(let k=0;k<2;k++){const list=spots(G,0,'road');if(!list.length)break;hint(`Gratisweg ${k+1} von 2`);const pr=choose('road',list);render();placeRoad(G,0,await pr,true);render()}log('spielt «Wegebau»',0);hint('Du bist am Zug.')}
+ after()}
+/* ---------- Spielablauf ---------- */
+async function setup(id){const n=G.players.length,order=[...Array(n).keys()];
+ for(const [list,second] of [[order,false],[order.slice().reverse(),true]])for(const p of list){G.cur=p;render();let v,e;
+  if(p===0){hint(second?'Gründe deinen zweiten Weiler. Er bringt dir gleich Rohstoffe.':'Gründe deinen ersten Weiler. Viele Punkte unter der Zahl bringen oft Ertrag.');v=await choose('village',G.verts.map((_,i)=>i).filter(i=>villageFree(G,i)));placeVillage(G,p,v,true);render();
+   hint('Setze den Weg dazu.');e=await choose('road',spots(G,p,'road',v));placeRoad(G,p,e,true)}
+  else{hint(G.players[p].name+' gründet einen Weiler.');await wait(500);v=aiSetupVillage(G,p,easy);placeVillage(G,p,v,true);render();await wait(350);placeRoad(G,p,aiSetupRoad(G,p,v),true)}
+  if(id!==gameId)return;
+  if(second){for(const t of G.verts[v].tiles)if(G.tiles[t].res<5)G.players[p].res[G.tiles[t].res]++}render()}}
+async function rollDice(){for(let i=0;i<8;i++){G.dice=[1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)];$('#dice').innerHTML=G.dice.map(die).join('');await wait(60)}
+ G.dice=[1+Math.floor(G.rnd()*6),1+Math.floor(G.rnd()*6)];return G.dice[0]+G.dice[1]}
+async function turn(id){const p=G.cur,me=p===0;G.turn++;G.players[p].played=false;busy=false;G.dice=[0,0];render();if(checkWin(G))return;
+ if(me){hint('Du bist am Zug. Würfle!');await new Promise(res=>{rollDone=res;render()});rollDone=null}else{hint(G.players[p].name+' ist am Zug.');await wait(500)}
+ if(id!==gameId)return;busy=true;render();const d=await rollDice();render();log(`würfelt ${d}`,p);
+ if(d===7){for(const P of G.players){const s=sum(P.res);if(s>7){const out=P.i===0?await discardDialog(s>>1):aiDiscard(G,P.i,s>>1);out.forEach((k,r)=>P.res[r]-=k);log(`verliert ${s>>1} Karten in der Lawine`,P.i)}}await moveAvalanche(p)}
+ else{const got=produce(G,d);got.forEach((g,i)=>{if(sum(g))log(`erhält ${cardsHtml(g)}`,i)});for(const t of G.tiles)if(t.num===d){const n=$('#t'+t.i);n.classList.remove('flash');void n.getBoundingClientRect();n.classList.add('flash')}}
+ render();if(id!==gameId)return;
+ if(me){busy=false;hint('Baue, handle oder beende den Zug.');await new Promise(res=>{mainDone=res;render()});mainDone=null}
+ else{let offered=false;
+  if(playable(G,p,'guide')&&(G.tiles[G.avalanche].verts.some(v=>G.verts[v].owner===p)||G.players[p].guides>=2)){useCard(G,p,'guide');log('spielt «Bergführer»',p);await moveAvalanche(p)}
+  for(let i=0;i<30&&!checkWin(G);i++){await wait(650);if(id!==gameId)return;const a=aiStep(G,p,easy);
+   if(!a){if(!offered){offered=true;const o=aiOffer(G,p);if(o&&await askOffer(p,o))continue}break}log(a.text,p);render()}}}
+function askOffer(p,o){return new Promise(res=>{modal(`<h3>${G.players[p].name} möchte handeln</h3><p>Du bekommst <b>1 ${RES[o.give]}</b> und gibst <b>1 ${RES[o.want]}</b>.</p><div class="row"><button id="yes" class="main">Annehmen</button><button id="no">Ablehnen</button></div>`);
+ $('#yes').onclick=()=>{closeModal();const a=G.players[p],me=G.players[0];a.res[o.give]--;me.res[o.give]++;me.res[o.want]--;a.res[o.want]++;log(`handelt mit dir`,p);render();res(true)};$('#no').onclick=()=>{closeModal();res(false)}})}
+async function play(n,level){const id=++gameId;easy=level==='easy';G=newGame(NAMES.slice(0,n+1));G.cur=0;busy=true;mainDone=rollDone=null;pick=null;$('#start').hidden=true;closeModal();$('#log').innerHTML='';drawBoard();render();
+ await setup(id);if(id!==gameId)return;G.cur=0;
+ while(id===gameId&&!checkWin(G)){await turn(id);if(G.winner===null)G.cur=(G.cur+1)%G.players.length}
+ if(id!==gameId)return;busy=true;render();const w=G.players[G.winner];hint(w.i===0?'Du hast gewonnen!':w.name+' gewinnt.');
+ modal(`<h3>${w.i===0?'Du hast gewonnen! 🎉':w.name+' gewinnt'}</h3><table>${G.players.map(p=>`<tr><td style="color:${COLORS[p.i]}"><b>${p.name}</b></td><td>${points(G,p.i)} Punkte</td></tr>`).join('')}</table><div class="row"><button id="again" class="main">Neue Partie</button><button id="look">Brett ansehen</button></div>`);
+ $('#again').onclick=()=>{closeModal();$('#start').hidden=false};$('#look').onclick=closeModal}
+let opp=3,level='normal';
+for(const b of document.querySelectorAll('[data-opp]'))b.onclick=()=>{opp=+b.dataset.opp;document.querySelectorAll('[data-opp]').forEach(x=>x.classList.toggle('sel',x===b))};
+for(const b of document.querySelectorAll('[data-level]'))b.onclick=()=>{level=b.dataset.level;document.querySelectorAll('[data-level]').forEach(x=>x.classList.toggle('sel',x===b))};
+$('#go').onclick=()=>play(opp,level);
+$('#roll').onclick=()=>rollDone&&!busy&&rollDone();
+$('#end').onclick=()=>{if(mainDone&&!busy&&!pick){const f=mainDone;mainDone=null;f()}};
+$('#bRoad').onclick=()=>build('road');$('#bVillage').onclick=()=>build('village');$('#bCity').onclick=()=>build('city');
+$('#bCard').onclick=()=>{const c=buyCard(G,0);if(c){log(`kauft eine Bergkarte: ${CARDS[c.type][0]}`,0);after()}};
+$('#bTrade').onclick=tradeDialog;
+$('#cancel').onclick=()=>pick&&pick.done(null);
+$('#new').onclick=()=>{$('#start').hidden=false};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&pick&&pick.cancel)pick.done(null)});
+/* Vorschau hinter dem Startmenü */
+G=newGame(NAMES);drawBoard();G=null;
+window.__t={get G(){return G},play,get pick(){return pick},render};
+</script>
+</body>
+</html>
