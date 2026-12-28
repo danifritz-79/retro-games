@@ -9,4 +9,5 @@ Einstiegsseite `index.html`, pro Spiel ein Ordner.
 - `f35/` F-35 Flugsimulator (braucht Internet für Three.js und Schriften)
 - `snowboard/` Snowboard Abfahrt
 - `rennen/` Alpenpass Rennen
+- `puzzle/` Puzzle mit 50 bis 1000 Teilen (Fotos von Wikimedia Commons brauchen Internet, eigenes Foto geht auch offline)
 - `bilder/` Vorschaubilder der Einstiegsseite

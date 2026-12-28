@@ -13,12 +13,12 @@ header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-be
 h1{margin:0;font-size:clamp(38px,6vw,72px);line-height:1;letter-spacing:-.035em;font-weight:700}
 h1 span{background:linear-gradient(90deg,#8ea2ff,#ff7ab8);-webkit-background-clip:text;background-clip:text;color:transparent}
 header p{margin:0;color:#9aa3b5}
-main{flex:1;display:flex;gap:16px;min-height:600px}
-.card{flex:1;position:relative;overflow:hidden;border-radius:22px;color:inherit;text-decoration:none;border:1px solid #ffffff1c;background:#10141c;isolation:isolate;transition:flex-grow .55s cubic-bezier(.2,.8,.2,1),border-color .3s,box-shadow .3s;animation:in .7s calc(var(--i)*.09s) both cubic-bezier(.2,.8,.2,1)}
+main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(500px,1fr);gap:16px}
+.card{position:relative;overflow:hidden;border-radius:22px;color:inherit;text-decoration:none;border:1px solid #ffffff1c;background:#10141c;isolation:isolate;transition:border-color .3s,box-shadow .3s;animation:in .7s calc(var(--i)*.09s) both cubic-bezier(.2,.8,.2,1)}
 @keyframes in{from{opacity:0;transform:translateY(24px)}}
 .card img{position:absolute;left:0;top:0;width:100%;height:48%;transform-origin:50% 0;object-fit:cover;transition:transform .8s cubic-bezier(.2,.8,.2,1)}
 .card::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,#10141c 56%,#10141c00 74%)}
-.card:hover,.card:focus-visible{flex-grow:1.7;border-color:var(--c);box-shadow:0 20px 60px -20px var(--c);outline:none}
+.card:hover,.card:focus-visible{border-color:var(--c);box-shadow:0 20px 60px -20px var(--c);outline:none}
 .card:hover img,.card:focus-visible img{transform:scale(1.06)}
 .info{position:absolute;z-index:1;left:0;right:0;bottom:0;padding:clamp(18px,2.2vw,30px);display:flex;flex-direction:column;align-items:flex-start;gap:12px}
 .genre{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--c)}
@@ -30,17 +30,28 @@ h2{margin:0;overflow-wrap:anywhere;hyphens:auto;font-size:clamp(22px,1.9vw,30px)
 .play b{display:inline-block;transition:transform .25s}
 .card:hover .play,.card:focus-visible .play{background:var(--c)}
 .card:hover .play b,.card:focus-visible .play b{transform:translateX(5px)}
-@media (max-width:1100px){main{flex-direction:column;min-height:0}.card{flex:none;height:560px}.card:hover,.card:focus-visible{flex-grow:0}}
+@media (max-width:1100px){main{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){main{grid-template-columns:1fr;grid-auto-rows:540px}}
 @media (prefers-reduced-motion:reduce){.card,.card img{animation:none;transition:none}}
 </style>
 </head>
 <body>
   <header>
     <h1>Retro <span>Games</span></h1>
-    <p>Fünf Spiele, direkt im Browser.</p>
+    <p>Sechs Spiele, direkt im Browser.</p>
   </header>
   <main>
-    <a class="card" href="alpensiedler/index.html" style="--c:#f0b429;--i:0">
+    <a class="card" href="puzzle/index.html" style="--c:#c99bff;--i:0">
+      <img src="bilder/puzzle.jpg" alt="Spielszene aus Puzzle" style="object-position:50% 50%">
+      <span class="info">
+        <span class="genre">Knobeln</span>
+        <h2>Puzzle</h2>
+        <span class="text">50 bis 1000 Teile mit Fotos von Städten, Tieren, Bergen und mehr, oder mit deinem eigenen Bild.</span>
+        <span class="tags"><span>3 Stufen</span><span>Eigenes Foto</span></span>
+        <span class="play">Spielen <b aria-hidden="true">&rarr;</b></span>
+      </span>
+    </a>
+    <a class="card" href="alpensiedler/index.html" style="--c:#f0b429;--i:1">
       <img src="bilder/alpensiedler.jpg" alt="Spielszene aus Alpensiedler" style="object-position:50% 50%">
       <span class="info">
         <span class="genre">Strategie</span>
@@ -50,7 +61,7 @@ h2{margin:0;overflow-wrap:anywhere;hyphens:auto;font-size:clamp(22px,1.9vw,30px)
         <span class="play">Spielen <b aria-hidden="true">&rarr;</b></span>
       </span>
     </a>
-    <a class="card" href="airzermatt/index.html" style="--c:#ffb52e;--i:1">
+    <a class="card" href="airzermatt/index.html" style="--c:#ffb52e;--i:2">
       <img src="bilder/airzermatt.jpg" alt="Spielszene aus Air Zermatt" style="object-position:50% 45%">
       <span class="info">
         <span class="genre">Rettungsflug</span>
@@ -60,7 +71,7 @@ h2{margin:0;overflow-wrap:anywhere;hyphens:auto;font-size:clamp(22px,1.9vw,30px)
         <span class="play">Spielen <b aria-hidden="true">&rarr;</b></span>
       </span>
     </a>
-    <a class="card" href="rennen/index.html" style="--c:#ff4d5e;--i:2">
+    <a class="card" href="rennen/index.html" style="--c:#ff4d5e;--i:3">
       <img src="bilder/rennen.jpg" alt="Spielszene aus Alpenpass Rennen" style="object-position:50% 62%">
       <span class="info">
         <span class="genre">Rennen</span>
@@ -70,7 +81,7 @@ h2{margin:0;overflow-wrap:anywhere;hyphens:auto;font-size:clamp(22px,1.9vw,30px)
         <span class="play">Spielen <b aria-hidden="true">&rarr;</b></span>
       </span>
     </a>
-    <a class="card" href="f35/index.html" style="--c:#5df2a8;--i:3">
+    <a class="card" href="f35/index.html" style="--c:#5df2a8;--i:4">
       <img src="bilder/f35.jpg" alt="Spielszene aus F-35 Flugsimulator" style="object-position:50% 55%">
       <span class="info">
         <span class="genre">Flug und Action</span>
@@ -80,7 +91,7 @@ h2{margin:0;overflow-wrap:anywhere;hyphens:auto;font-size:clamp(22px,1.9vw,30px)
         <span class="play">Spielen <b aria-hidden="true">&rarr;</b></span>
       </span>
     </a>
-    <a class="card" href="snowboard/index.html" style="--c:#57b8ff;--i:4">
+    <a class="card" href="snowboard/index.html" style="--c:#57b8ff;--i:5">
       <img src="bilder/snowboard.jpg" alt="Spielszene aus Snowboard Abfahrt" style="object-position:50% 60%">
       <span class="info">
         <span class="genre">Sport und Tricks</span>
